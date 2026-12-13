@@ -1,0 +1,368 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Gita Scroll — Instagram carousel</title>
+<style>html,body{margin:0;background:#1c110a;display:grid;place-items:center;height:100vh}canvas{height:100vh;width:auto}</style></head>
+<body><canvas id="c" width="1080" height="1350"></canvas>
+<script>
+// draw(frame) is a pure function of the frame number (render.mjs seeks it frame by frame).
+// Look: the app's own theme. Warm paper, deep ink, indigo lead, a coffee-brown scroll,
+// serif type for English (Georgia stands in for the app's Sentient), Nirmala UI for Devanagari and Tamil.
+const W = 1080, H = 1350, FPS = 1, DUR = 8, FRAMES = 8;
+const cv = document.getElementById('c');
+let ctx = cv.getContext('2d');
+
+const PAPER = '#f1ece6', PAPER2 = '#e9e3db', CARD = '#f9f7f2', EDGE = '#d6d0c9',
+      INK = '#1c110a', INK2 = '#382e28', MUTED = '#615953', INDIGO = '#264d71', WOOD = '#794722';
+const SERIF = 'Georgia, "Nirmala UI", serif', DEVA = '"Nirmala UI", "Noto Sans Devanagari", sans-serif';
+const font = (s, fam = SERIF, wt = 400, st = '') => `${st} ${wt} ${s}px ${fam}`;
+
+// ---------- math ----------
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => { t = clamp(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+const easeOut = t => 1 - Math.pow(1 - clamp(t), 3);
+const back = t => { t = clamp(t); const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+function hash2(a, b) {
+  let n = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+function rng(seed) { let a = seed | 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ---------- beat grid and storyboard (scenes, camera and score all read these) ----------
+const BPM = 100, BEAT = 60 / BPM, b = n => n * BEAT;   // 40 beats = 10 bars = 24 s
+const SHOTS = [
+  { id: 'hook',  from: 0,     to: b(4)  },  // 701 verses. One swipe each.
+  { id: 'scroll',from: b(4),  to: b(8)  },  // a scroll unrolls, title, morphs into the phone
+  { id: 'feed',  from: b(8),  to: b(16) },  // one verse per screen, words, swipe
+  { id: 'lang',  from: b(16), to: b(20) },  // punch-in: the translation line changes language each beat
+  { id: 'life',  from: b(20), to: b(28) },  // जीवन में: age chips, meaning changes
+  { id: 'feat',  from: b(28), to: b(32) },  // free, no sign-up, offline, your place saved
+  { id: 'end',   from: b(32), to: DUR   },  // icon draws on, name, link; hold
+];
+const EVENTS = [
+  [b(2), 'swish'],
+  [b(5), 'bell'], [b(6), 'pluck', 0], [b(6.5), 'pluck', 2],
+  [b(9), 'tap'], [b(10), 'tap'], [b(11), 'tap'],
+  [b(12), 'swish'], [b(12.5), 'pop'], [b(13), 'pop'], [b(13.5), 'pop'], [b(14), 'pop'],
+  [b(14.5), 'swish'],
+  [b(17), 'tap'], [b(18), 'tap'], [b(19), 'tap'],
+  [b(21), 'swish'], [b(22), 'tap'], [b(24), 'tap'], [b(26), 'tap'],
+  [b(27.5), 'swish'],
+  [b(28), 'stamp'], [b(29), 'stamp'], [b(30), 'stamp'], [b(31), 'stamp'],
+  [b(33.5), 'bell'],
+];
+
+// ---------- the verses (from the app's own data) ----------
+const V247 = {
+  ref: 'Chapter 2 · Verse 47',
+  sa: ['कर्मण्येवाधिकारस्ते मा फलेषु कदाचन।', 'मा कर्मफलहेतुर्भूर्मा ते सङ्गोऽस्त्वकर्मणि'],
+  tl: ['karmaṇy-evādhikāras te mā phaleṣhu kadāchana', 'mā karma-phala-hetur bhūr mā te saṅgo ’stvakarmaṇi'],
+  en: 'You have a right to do your work, but not to its results. Do not work only for the results, and do not stop working either.',
+  hi: 'तुम्हारा अधिकार सिर्फ़ अपना काम करने पर है, उसके फल पर नहीं।',
+  words: ['karmaṇi — in duties', 'eva — only', 'adhikāraḥ — right', 'phaleṣhu — in the fruits'],
+};
+const V220 = {
+  ref: 'Chapter 2 · Verse 20',
+  sa: ['न जायते म्रियते वा कदाचि', 'न्नायं भूत्वा भविता वा न भूयः।', 'अजो नित्यः शाश्वतोऽयं पुराणो', 'न हन्यते हन्यमाने शरीरे'],
+  tl: ['na jāyate mriyate vā kadāchin', 'nāyaṁ bhūtvā bhavitā vā na bhūyaḥ', 'ajo nityaḥ śhāśhvato ’yaṁ purāṇo', 'na hanyate hanyamāne śharīre'],
+  tr: [
+    ['English', 'The soul is never born and never dies. It did not begin, and it will never end.', SERIF],
+    ['हिन्दी', 'आत्मा न कभी जन्म लेती है, न कभी मरती है। न इसका आरंभ है, न अंत।', DEVA],
+    ['मराठी', 'आत्मा कधी जन्मत नाही आणि कधी मरत नाही. त्याला ना सुरुवात आहे, ना शेवट.', DEVA],
+    ['தமிழ்', 'ஆத்மா ஒருபோதும் பிறப்பதில்லை, ஒருபோதும் இறப்பதில்லை.', DEVA],
+    ['गढ़वाळी', 'आत्मा न कभि पैदा होंदी, न कभि मरदी। न येकु शुरू ह्वे, न येकु अंत होलु।', DEVA],
+  ],
+  life: [
+    ['13–19', 'Your real identity isn’t your marks, clothes or followers. There is something in you that never fades.'],
+    ['20–29', 'Losing a job or getting a title doesn’t set your true worth. The self within is unshakeable.'],
+    ['30–59', 'Losing someone close hurts deeply. The Gita says the soul does not die. That belief gives you strength to carry it.'],
+    ['60+',   'What you truly are was never born and will never die. Spend your remaining time in peace and love, not fear.'],
+  ],
+};
+
+// ---------- text helpers ----------
+function wrap(text, f, maxW) {
+  ctx.save(); ctx.font = f;
+  const out = []; let cur = '';
+  for (const w of text.split(' ')) { const s = cur ? cur + ' ' + w : w; if (ctx.measureText(s).width > maxW && cur) { out.push(cur); cur = w; } else cur = s; }
+  if (cur) out.push(cur); ctx.restore(); return out;
+}
+function measure(text, f) { ctx.save(); ctx.font = f; const w = ctx.measureText(text).width; ctx.restore(); return w; }
+function txt(text, x, y, f, col, align = 'left', alpha = 1) {
+  if (alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.font = f; ctx.fillStyle = col; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y); ctx.restore();
+}
+// kinetic: words rise into place from behind a line mask, staggered
+function riseWords(text, cx, y, f, col, t0, t, o = {}) {
+  const { stagger = .06, dur = .45, size = 60, out = Infinity, hl = [], hlCol = INDIGO, id = text } = o;
+  if (t < t0 || t > out + .35) return;
+  const words = text.split(' '), sp = measure(' ', f), ws = words.map(w => measure(w, f));
+  const total = ws.reduce((a, c) => a + c, 0) + sp * (words.length - 1);
+  let x = cx - total / 2;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, y - size * .85, W, size * 1.7); ctx.clip();
+  words.forEach((w, i) => {
+    const p = easeOut(prog(t, t0 + i * stagger, t0 + i * stagger + dur));
+    const q = ease(prog(t, out + i * stagger * .5, out + i * stagger * .5 + .3));
+    const dy = (1 - p) * size * 1.2 - q * size * 1.2;
+    txt(w, x, y + dy, f, hl.includes(i) ? hlCol : col, 'left', 1);
+    x += ws[i] + sp;
+  });
+  ctx.restore();
+  if (t < out && t > t0 + dur) claim('cap:' + id, 'text', cx - total / 2, y - size * .7, total, size * 1.4);
+}
+// kinetic: letters drop in one by one with a small overshoot
+function dropLetters(text, cx, y, f, col, t0, t, o = {}) {
+  const { stagger = .045, size = 120 } = o; if (t < t0) return;
+  const chars = [...text], ws = chars.map(c => measure(c, f)), total = ws.reduce((a, c) => a + c, 0);
+  let x = cx - total / 2;
+  chars.forEach((c, i) => {
+    const p = prog(t, t0 + i * stagger, t0 + i * stagger + .4), s = back(p);
+    if (p > 0) { ctx.save(); ctx.translate(x + ws[i] / 2, y); ctx.globalAlpha = clamp(p * 3); ctx.translate(0, (1 - s) * -size * .5);
+      txt(c, -ws[i] / 2, 0, f, col); ctx.restore(); }
+    x += ws[i];
+  });
+  claim('title:' + text + y, 'text', cx - total / 2, y - size * .6, total, size * 1.2);
+}
+
+// ---------- layout registry (read by layout-check.mjs) ----------
+let LAYOUT = [];
+function claim(id, kind, x, y, w, h) {
+  const m = ctx.getTransform(), P = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([a, c]) => [m.a * a + m.c * c + m.e, m.b * a + m.d * c + m.f]);
+  const xs = P.map(p => p[0]), ys = P.map(p => p[1]);
+  const box = { id, kind, x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  if (CLIPBOX) { // text clipped by the phone screen: claim only what is wholly visible
+    const c = CLIPBOX; if (box.x < c.x - 1 || box.y < c.y - 1 || box.x + box.w > c.x + c.w + 1 || box.y + box.h > c.y + c.h + 1) return;
+  }
+  LAYOUT.push(box);
+}
+let CLIPBOX = null;
+
+// ---------- ground: paper grain + drifting syllables (the scroll that never stops) ----------
+const paper = document.createElement('canvas'); paper.width = W; paper.height = H;
+(() => {
+  const p = paper.getContext('2d'), r = rng(11);
+  p.fillStyle = PAPER; p.fillRect(0, 0, W, H);
+  for (let i = 0; i < 70000; i++) { p.fillStyle = r() < .5 ? 'rgba(90,60,30,0.05)' : 'rgba(255,255,255,0.09)'; p.fillRect(r() * W, r() * H, 1 + r() * 1.4, 1 + r() * 1.4); }
+  p.strokeStyle = 'rgba(121,71,34,0.05)';
+  for (let i = 0; i < 220; i++) { const x = r() * W, y = r() * H, a = r() * 6.28, l = 6 + r() * 20; p.beginPath(); p.moveTo(x, y); p.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); p.stroke(); }
+  const g = p.createRadialGradient(W / 2, H / 2, W * .3, W / 2, H / 2, H * .7);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(70,40,15,0.16)'); p.fillStyle = g; p.fillRect(0, 0, W, H);
+})();
+const SYL = [...'कर्मण्येवाधिकारस्तेमाफलेषुकदाचनआत्मानित्यःशाश्वतोधर्मक्षेत्रेकुरुक्षेत्रे'].filter(c => /[क-ह]/.test(c));
+function drift(t, alpha = 1) {
+  ctx.save(); ctx.globalAlpha = .07 * alpha; ctx.fillStyle = INDIGO; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let i = 0; i < 46; i++) {
+    const s = 40 + hash2(i, 3) * 90, sp = 30 + hash2(i, 4) * 50, x = hash2(i, 1) * W;
+    const y = ((hash2(i, 2) * (H + 300) - t * sp) % (H + 300) + H + 300) % (H + 300) - 150;
+    ctx.font = font(s, DEVA, 400); ctx.fillText(SYL[i % SYL.length], x + Math.sin(t * .6 + i) * 12, y);
+  }
+  ctx.restore();
+}
+
+// ---------- the phone (one object, used by feed / lang / life) ----------
+const PH = { x: 225, y: 420, w: 630, h: 1160, r: 74 };
+const SCR = { x: 245, y: 440, w: 590, h: 1120, r: 56 };
+const CX = SCR.x + 40, CW = SCR.w - 80;          // card content column
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function phoneBody(alpha = 1) {
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.shadowColor = 'rgba(40,20,5,0.28)'; ctx.shadowBlur = 60; ctx.shadowOffsetY = 26;
+  rr(PH.x, PH.y, PH.w, PH.h, PH.r); ctx.fillStyle = '#231a14'; ctx.fill(); ctx.restore();
+  ctx.save(); ctx.globalAlpha = alpha; rr(PH.x + 4, PH.y + 4, PH.w - 8, PH.h - 8, PH.r - 4); ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
+}
+function screenClip(fn) {
+  ctx.save(); rr(SCR.x, SCR.y, SCR.w, SCR.h, SCR.r); ctx.clip();
+  const m = ctx.getTransform(); const prev = CLIPBOX;
+  CLIPBOX = { x: m.a * SCR.x + m.e, y: m.d * (SCR.y + 130) + m.f, w: SCR.w * m.a, h: (SCR.h - 130) * m.d };
+  fn(); CLIPBOX = prev; ctx.restore();
+}
+function appBar(alpha = 1, ref = V247.ref, saved = 0) {
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.fillStyle = PAPER; ctx.fillRect(SCR.x, SCR.y, SCR.w, 130);
+  ctx.fillStyle = '#1c110a'; rr(540 - 70, SCR.y + 16, 140, 34, 17); ctx.fill();           // camera island
+  txt(ref, CX, SCR.y + 95, font(23, SERIF, 400), MUTED, 'left');
+  { const c = CLIPBOX; CLIPBOX = null; claim('bar:' + ref, 'text', CX, SCR.y + 80, measure(ref, font(23)), 30); CLIPBOX = c; }
+  heart(SCR.x + SCR.w - 108, SCR.y + 95, 15, saved); shareIcon(SCR.x + SCR.w - 56, SCR.y + 95);
+  ctx.fillStyle = EDGE; ctx.fillRect(SCR.x, SCR.y + 129, SCR.w, 1.5);
+  ctx.restore();
+}
+function heart(x, y, s, fillP = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.beginPath();
+  ctx.moveTo(0, s * .9); ctx.bezierCurveTo(-s * 1.6, -s * .1, -s * .7, -s * 1.3, 0, -s * .45); ctx.bezierCurveTo(s * .7, -s * 1.3, s * 1.6, -s * .1, 0, s * .9);
+  ctx.lineWidth = 2.6; ctx.strokeStyle = INK2; ctx.stroke();
+  if (fillP > 0) { ctx.globalAlpha = fillP; ctx.fillStyle = INDIGO; ctx.fill(); }
+  ctx.restore();
+}
+function shareIcon(x, y) {
+  ctx.save(); ctx.translate(x, y); ctx.strokeStyle = INK2; ctx.lineWidth = 2.6; ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(0, -16); ctx.moveTo(-7, -9); ctx.lineTo(0, -16); ctx.lineTo(7, -9);
+  ctx.moveTo(-9, -3); ctx.lineTo(-13, -3); ctx.lineTo(-13, 15); ctx.lineTo(13, 15); ctx.lineTo(13, -3); ctx.lineTo(9, -3); ctx.stroke(); ctx.restore();
+}
+// a verse card; returns the y after the content. `show` gates each layer (0..1) for the build-up
+function verseCard(v, top, show = {}, trIdx = -1, trP = 1) {
+  const S = k => show[k] ?? 1;
+  let y = top;
+  const fs = v.sa.length > 2 ? 31 : 29, fl = font(fs, DEVA, 600);
+  v.sa.forEach((l, i) => { const a = S('sa'), d = (1 - easeOut(a)) * 26;
+    txt(l, 540, y + d, fl, INK, 'center', a); if (a > .9) claim('sa' + l, 'text', 540 - measure(l, fl) / 2, y - fs * .7, measure(l, fl), fs * 1.4); y += fs * 1.55; });
+  y += 14;
+  const ft = font(21, SERIF, 400, 'italic');
+  v.tl.forEach(l => { const a = S('tl'); txt(l, 540, y, ft, MUTED, 'center', a); if (a > .9) claim('tl' + l, 'text', 540 - measure(l, ft) / 2, y - 14, measure(l, ft), 28); y += 32; });
+  y += 22; ctx.save(); ctx.globalAlpha = S('tl'); ctx.fillStyle = INDIGO; ctx.fillRect(540 - 30, y, 60, 2.5); ctx.restore(); y += 40;
+  if (v.en && trIdx < 0) {
+    const fe = font(29, SERIF, 400), a = S('en');
+    wrap(v.en, fe, CW).forEach(l => { txt(l, CX, y + (1 - easeOut(a)) * 20, fe, INK, 'left', a); if (a > .9) claim('en' + l, 'text', CX, y - 18, measure(l, fe), 36); y += 42; });
+    y += 18;
+    const fh = font(27, DEVA, 400), a2 = S('hi');
+    wrap(v.hi, fh, CW).forEach(l => { txt(l, CX, y + (1 - easeOut(a2)) * 20, fh, INK2, 'left', a2); if (a2 > .9) claim('hi' + l, 'text', CX, y - 18, measure(l, fh), 36); y += 44; });
+  } else if (trIdx >= 0) {
+    const [name, text, fam] = v.tr[trIdx];
+    // language chip
+    const fc = font(22, DEVA, 600), cw = measure(name, fc) + 36;
+    ctx.save(); ctx.globalAlpha = trP; rr(CX, y - 20, cw, 40, 20); ctx.fillStyle = INDIGO; ctx.fill(); ctx.restore();
+    txt(name, CX + 18, y + 1, fc, PAPER, 'left', trP); claim('chip' + name, 'text', CX, y - 20, cw, 40);
+    y += 52;
+    const ff = font(fam === SERIF ? 30 : 28, fam, 400);
+    wrap(text, ff, CW).forEach(l => { txt(l, CX, y + (1 - easeOut(trP)) * 16, ff, INK, 'left', trP); if (trP > .9) claim('tr' + l, 'text', CX, y - 20, measure(l, ff), 40); y += 46; });
+  }
+  return y;
+}
+
+function check(x, y, p) {
+  if (p <= 0) return;
+  ctx.save(); ctx.strokeStyle = INDIGO; ctx.lineWidth = 11; ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.setLineDash([120, 120]); ctx.lineDashOffset = 120 * (1 - p);
+  ctx.beginPath(); ctx.moveTo(x - 24, y); ctx.lineTo(x - 6, y + 20); ctx.lineTo(x + 30, y - 26); ctx.stroke(); ctx.restore();
+}
+const ICON = {
+  book: 'M16 9.5C12.2 7 7.6 6.8 4 7.8V20.3c3.6-1 8.2-.8 12 1.7 3.8-2.5 8.4-2.7 12-1.7V7.8c-3.6-1-8.2-.8-12 1.7z',
+  spine: 'M16 9.5V22',
+  lines: ['M7 11.4c2-.4 3.9-.2 6 .6', 'M7 14.4c2-.4 3.9-.2 6 .6', 'M19 12c2.1-.8 4-1 6-.6', 'M19 15c2.1-.8 4-1 6-.6'],
+  stand: ['M9.5 23.5 22.5 29.5', 'M22.5 23.5 9.5 29.5'],
+};
+function strokeOn(d, p, len) {
+  if (p <= 0) return; ctx.save(); ctx.setLineDash([len, len]); ctx.lineDashOffset = len * (1 - clamp(p)); ctx.stroke(new Path2D(d)); ctx.restore();
+}
+
+// ================= Instagram carousel: 8 slides, 1080x1350, draw(i) draws slide i =================
+const S_PH = .98, PH_TOP = 360, FEED_TOP = SCR.y + 190;
+function inPhone(fn, top = PH_TOP, s = S_PH) { ctx.save(); ctx.translate(540 - PH.w * s / 2, top); ctx.scale(s, s); ctx.translate(-PH.x, -PH.y); fn(); ctx.restore(); }
+function head(title, sub, o = {}) {
+  const { tf = font(74, SERIF, 700), y = 150, hl = [] } = o;
+  const words = title.split(' '), sp = measure(' ', tf), ws = words.map(w => measure(w, tf)), tot = ws.reduce((a, c) => a + c, 0) + sp * (words.length - 1);
+  let x = 540 - tot / 2; words.forEach((w, i) => { txt(w, x, y, tf, hl.includes(i) ? INDIGO : INK); x += ws[i] + sp; });
+  claim('head', 'text', 540 - tot / 2, y - 45, tot, 90);
+  if (sub) { const sf = font(36, SERIF, 400, 'italic'); wrap(sub, sf, 880).forEach((l, i) => { txt(l, 540, y + 85 + i * 48, sf, INK2, 'center'); claim('sub' + i, 'text', 540 - measure(l, sf) / 2, y + 62 + i * 48, measure(l, sf), 46); }); }
+}
+function brand() { const f = font(26, SERIF, 700); txt('Gita Scroll', 540, 1300, f, MUTED, 'center'); }
+function iconAt(cx, cy, s) {
+  ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s); ctx.translate(-16, -18.2);
+  ctx.strokeStyle = INDIGO; ctx.lineWidth = 1.45; ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.fillStyle = PAPER2; ctx.fill(new Path2D(ICON.book));
+  [ICON.book, ICON.spine, ...ICON.lines, ...ICON.stand].forEach(d => ctx.stroke(new Path2D(d))); ctx.restore();
+}
+function plainScreen() { ctx.fillStyle = PAPER; ctx.fillRect(SCR.x, SCR.y, SCR.w, SCR.h); }
+
+function slide1() {
+  drift(3);
+  iconAt(540, 390, 11);
+  const f = font(104, SERIF, 700);
+  txt('The Gita,', 540, 690, f, INK, 'center'); claim('t1', 'text', 540 - measure('The Gita,', f) / 2, 630, measure('The Gita,', f), 120);
+  txt('one swipe', 540, 810, f, INDIGO, 'center'); claim('t2', 'text', 540 - measure('one swipe', f) / 2, 750, measure('one swipe', f), 120);
+  txt('at a time.', 540, 930, f, INK, 'center'); claim('t3', 'text', 540 - measure('at a time.', f) / 2, 870, measure('at a time.', f), 120);
+  const s = font(38, SERIF, 400, 'italic'); txt('701 verses · Sanskrit · meaning · for your life', 540, 1050, s, INK2, 'center');
+  const sw = font(34, SERIF, 700); txt('swipe  →', 980, 1270, sw, INDIGO, 'right');
+  txt('Gita Scroll', 100, 1270, font(30, SERIF, 700), MUTED, 'left');
+}
+function slide2() {
+  drift(5, .6);
+  head('One verse per screen.', 'Read it in 30 seconds. Or stay with it for an hour.', { hl: [1] });
+  inPhone(() => { phoneBody(); screenClip(() => { plainScreen(); verseCard(V247, FEED_TOP); appBar(1, V247.ref); }); });
+}
+function slide3() {
+  drift(7, .6);
+  head('Word by word.', 'See what every Sanskrit word means.', { hl: [0, 2] });
+  inPhone(() => { phoneBody(); screenClip(() => {
+    plainScreen(); { const n0 = LAYOUT.length; verseCard(V247, FEED_TOP); LAYOUT.length = n0; }
+    ctx.fillStyle = 'rgba(28,17,10,.3)'; ctx.fillRect(SCR.x, SCR.y, SCR.w, SCR.h);
+    const sy = SCR.y + 470;
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.2)'; ctx.shadowBlur = 30; rr(SCR.x, sy, SCR.w, SCR.h, 36); ctx.fillStyle = CARD; ctx.fill(); ctx.restore();
+    ctx.fillStyle = EDGE; rr(540 - 36, sy + 16, 72, 7, 4); ctx.fill();
+    txt('Words', CX, sy + 70, font(34, SERIF, 700), INK); claim('wordsT', 'text', CX, sy + 50, 110, 42);
+    V247.words.forEach((w, i) => {
+      const [a, m] = w.split(' — '), fa = font(28, SERIF, 400, 'italic'), fm = font(28, SERIF, 400);
+      const y = sy + 150 + i * 78, wa = measure(a, fa), wm = measure('  ' + m, fm);
+      rr(CX, y - 29, wa + wm + 40, 58, 29); ctx.fillStyle = PAPER2; ctx.fill();
+      txt(a, CX + 20, y, fa, INDIGO); txt('  ' + m, CX + 20 + wa, y, fm, INK); claim('w' + i, 'text', CX, y - 29, wa + wm + 40, 58);
+    });
+    appBar(1, V247.ref);
+  }); });
+}
+function slide4() {
+  drift(9, .6);
+  head('Read it in your language.', 'The same verse, in the language you think in.', { hl: [4] });
+  const rows = V220.tr.slice(0, 5); let y = 310;
+  rows.forEach(([name, text, fam], i) => {
+    const ff = font(fam === SERIF ? 31 : 29, fam, 400), lines = wrap(text, ff, 760), h = 80 + lines.length * 44;
+    ctx.save(); ctx.shadowColor = 'rgba(60,30,10,.12)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 8; rr(100, y, 880, h, 26); ctx.fillStyle = CARD; ctx.fill(); ctx.restore();
+    const fc = font(22, DEVA, 600), cw = measure(name, fc) + 34;
+    rr(140, y + 22, cw, 38, 19); ctx.fillStyle = i ? INDIGO : INK2; ctx.fill(); txt(name, 157, y + 42, fc, PAPER); claim('ln' + i, 'text', 140, y + 22, cw, 38);
+    lines.forEach((l, j) => { txt(l, 140, y + 92 + j * 44, ff, INK); claim('lt' + i + j, 'text', 140, y + 72 + j * 44, measure(l, ff), 40); });
+    y += h + 16;
+  });
+  const f = font(26, SERIF, 400, 'italic'); txt("Bhagavad Gita 2.20 · more languages coming", 540, 1305, f, MUTED, 'center');
+}
+function slide5() {
+  drift(11, .6);
+  { const fd = font(84, DEVA, 700); txt('जीवन में', 540, 140, fd, INDIGO, 'center'); claim('jh', 'text', 540 - measure('जीवन में', fd) / 2, 90, measure('जीवन में', fd), 100); }
+  { const sf = font(36, SERIF, 400, 'italic'); ['What a verse means in real life,', 'written for your stage of life.'].forEach((l, i) => { txt(l, 540, 235 + i * 48, sf, INK2, 'center'); claim('js' + i, 'text', 540 - measure(l, sf) / 2, 212 + i * 48, measure(l, sf), 46); }); }
+  inPhone(() => { phoneBody(); screenClip(() => {
+    plainScreen(); ctx.save(); ctx.translate(0, -400);
+    const y = verseCard(V220, FEED_TOP, {}, 1, 1) + 20;
+    rr(CX - 16, y, CW + 32, 520, 22); ctx.fillStyle = CARD; ctx.fill(); ctx.strokeStyle = EDGE; ctx.lineWidth = 2; ctx.stroke();
+    const fh = font(30, DEVA, 700); txt('जीवन में', CX + 8, y + 38, fh, INDIGO); claim('foldH', 'text', CX + 8, y + 18, measure('जीवन में', fh), 40);
+    ctx.save(); ctx.translate(CX + CW - 10, y + 38); ctx.rotate(Math.PI); ctx.strokeStyle = INDIGO; ctx.lineWidth = 3.5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-10, -5); ctx.lineTo(0, 5); ctx.lineTo(10, -5); ctx.stroke(); ctx.restore();
+    const fc = font(24, SERIF, 700), cw = (CW - 30) / 4, sel = 1;
+    V220.life.forEach(([c], i) => { const x = CX + i * (cw + 10), cy = y + 100; rr(x, cy - 24, cw, 48, 24);
+      if (i === sel) { ctx.fillStyle = INDIGO; ctx.fill(); } else { ctx.strokeStyle = EDGE; ctx.lineWidth = 2; ctx.stroke(); }
+      txt(c, x + cw / 2, cy + 1, fc, i === sel ? PAPER : INK2, 'center'); claim('age' + i, 'text', x, cy - 24, cw, 48); });
+    const fl = font(30, SERIF, 400); wrap(V220.life[sel][1], fl, CW - 10).forEach((l, i) => { txt(l, CX + 4, y + 175 + i * 46, fl, INK); claim('lf' + i, 'text', CX + 4, y + 155 + i * 46, measure(l, fl), 40); });
+    ctx.restore(); appBar(1, V220.ref);
+  }); });
+}
+function quoteSlide(age, who, quote, seed) {
+  drift(seed, .5);
+  const tag = font(30, SERIF, 700), tw = measure('Verse 2.47  ·  for ' + who, tag) + 60;
+  rr(540 - tw / 2, 120, tw, 64, 32); ctx.fillStyle = INDIGO; ctx.fill(); txt('Verse 2.47  ·  for ' + who, 540, 153, tag, PAPER, 'center'); claim('tag', 'text', 540 - tw / 2, 120, tw, 64);
+  const fd = font(40, DEVA, 600); V247.sa.forEach((l, i) => { txt(l, 540, 280 + i * 62, fd, MUTED, 'center'); claim('qs' + i, 'text', 540 - measure(l, fd) / 2, 252 + i * 62, measure(l, fd), 58); });
+  ctx.fillStyle = INDIGO; ctx.fillRect(500, 410, 80, 3);
+  txt('“', 120, 560, font(220, SERIF, 700), 'rgba(38,77,113,.18)', 'left');
+  const qf = font(64, SERIF, 700), lines = wrap(quote, qf, 840), y0 = 720 - (lines.length - 1) * 42;
+  lines.forEach((l, i) => { txt(l, 540, y0 + i * 84, qf, INK, 'center'); claim('q' + i, 'text', 540 - measure(l, qf) / 2, y0 + i * 84 - 40, measure(l, qf), 80); });
+  const ff = font(32, SERIF, 400, 'italic'), foot = '“You have a right to your work, not to its results.”';
+  wrap(foot, ff, 860).forEach((l, i) => { txt(l, 540, 1040 + i * 44, ff, INK2, "center"); claim("f" + i, "text", 540 - measure(l, ff) / 2, 1018 + i * 44, measure(l, ff), 42); });
+  txt('जीवन में · ' + age, 540, 1270, font(28, DEVA, 600), INDIGO, 'center');
+}
+function slide6() { quoteSlide('13–19', 'a student', 'Studying is in your hands; results are not. Study honestly, then stop worrying about marks.', 13); }
+function slide7() { quoteSlide('30–59', 'a parent', 'Give your children good values, but don’t insist they turn out exactly as you imagine.', 15); }
+function slide8() {
+  drift(17);
+  iconAt(540, 270, 8);
+  const f = font(96, SERIF, 700); txt('Gita Scroll', 540, 520, f, INK, 'center'); claim('n', 'text', 540 - measure('Gita Scroll', f) / 2, 465, measure('Gita Scroll', f), 110);
+  ['Free.', 'No sign-up.', 'Works offline.'].forEach((s, i) => {
+    const sf = font(64, SERIF, 700), w = measure(s, sf) + 80, x0 = 540 - w / 2, y = 690 + i * 105;
+    check(x0 + 26, y, 1); txt(s, x0 + 80, y, sf, i ? INK : INDIGO); claim('c' + i, 'text', x0, y - 40, w, 80);
+  });
+  const fu = font(46, SERIF, 700), w = measure('Link in bio', fu) + 90;
+  rr(540 - w / 2, 1000, w, 90, 45); ctx.fillStyle = INDIGO; ctx.fill(); txt('Link in bio', 540, 1046, fu, PAPER, 'center'); claim('lb', 'text', 540 - w / 2, 1000, w, 90);
+  const sf = font(34, SERIF, 400, 'italic'); txt('Send this to someone who’d like it.', 540, 1170, sf, INK2, 'center');
+  txt('gita-scroll-f06.pages.dev', 540, 1260, font(30, SERIF, 400), MUTED, 'center');
+}
+const SLIDES = [slide1, slide2, slide3, slide4, slide5, slide6, slide7, slide8];
+function draw(i) { LAYOUT = []; CLIPBOX = null; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.drawImage(paper, 0, 0); SLIDES[i % 8](); window.LAYOUT = LAYOUT; }
+window.draw = draw; window.FRAMES = FRAMES; window.FPS = FPS;
+if (!new URLSearchParams(location.search).has('render')) { let i = 0; draw(0); addEventListener('click', () => draw(++i)); }
+
+</script></body></html>

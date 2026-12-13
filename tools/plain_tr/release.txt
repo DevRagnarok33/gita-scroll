@@ -1,0 +1,10 @@
+# Languages to put live in the app, one code per line. Finished languages not listed here show as "coming soon".
+# Add a code, run tools/build_data.py, then deploy.
+mr
+ta
+gbm
+bn
+te
+gu
+kn
+ml

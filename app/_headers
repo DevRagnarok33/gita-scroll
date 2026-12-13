@@ -1,0 +1,7 @@
+# Cloudflare Pages: browsers must always re-check the service worker, or app updates never reach installed users.
+/sw.js
+  Cache-Control: no-cache
+
+# Font files have the content hash in their names, so they never change.
+/fonts/*.woff2
+  Cache-Control: public, max-age=31536000, immutable

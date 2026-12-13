@@ -1,0 +1,2 @@
+ALTER TABLE notes ADD COLUMN cid TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS notes_cid ON notes(cid);

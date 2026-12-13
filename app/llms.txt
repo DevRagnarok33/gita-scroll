@@ -1,0 +1,16 @@
+# Gita Scroll
+
+> A free reader for all 700 verses of the Bhagavad Gita, one verse per screen: the Sanskrit, a transliteration, plain English and simple Hindi, with more Indian languages (Bengali, Telugu, Marathi, Tamil, Gujarati, Kannada, Malayalam, Garhwali). No sign-up, no ads, works offline.
+
+Every verse also has a plain-HTML page that needs no JavaScript. Verse pages are at /bhagavad-gita/chapter-N/verse-M/.
+
+## Read
+
+- [All 18 chapters](https://gita-scroll-f06.pages.dev/bhagavad-gita/): chapter list, summaries and well-known verses
+- [Chapter 2](https://gita-scroll-f06.pages.dev/bhagavad-gita/chapter-2/): an example chapter page with every verse
+- [Verse 2.47](https://gita-scroll-f06.pages.dev/bhagavad-gita/chapter-2/verse-47/): an example verse page
+- [The reader app](https://gita-scroll-f06.pages.dev/app): the interactive reader (JavaScript)
+
+## Optional
+
+- [Sitemap](https://gita-scroll-f06.pages.dev/sitemap.xml): every chapter and verse page

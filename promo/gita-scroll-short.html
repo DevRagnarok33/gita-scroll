@@ -1,0 +1,580 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Gita Scroll — short</title>
+<style>
+  html,body{margin:0;background:#1c110a;display:grid;place-items:center;height:100vh}
+  canvas{height:100vh;width:auto;max-width:100vw}
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+// Gita Scroll: a 24 s vertical short. Every frame is drawn in code; nothing is loaded.
+// draw(frame) is a pure function of the frame number (render.mjs seeks it frame by frame).
+// Look: the app's own theme. Warm paper, deep ink, indigo lead, a coffee-brown scroll,
+// serif type for English (Georgia stands in for the app's Sentient), Nirmala UI for Devanagari and Tamil.
+const W = 1080, H = 1920, FPS = 30, DUR = 24, FRAMES = FPS * DUR;
+const cv = document.getElementById('c');
+let ctx = cv.getContext('2d');
+
+const PAPER = '#f1ece6', PAPER2 = '#e9e3db', CARD = '#f9f7f2', EDGE = '#d6d0c9',
+      INK = '#1c110a', INK2 = '#382e28', MUTED = '#615953', INDIGO = '#264d71', WOOD = '#794722';
+const SERIF = 'Georgia, "Nirmala UI", serif', DEVA = '"Nirmala UI", "Noto Sans Devanagari", sans-serif';
+const font = (s, fam = SERIF, wt = 400, st = '') => `${st} ${wt} ${s}px ${fam}`;
+
+// ---------- math ----------
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => { t = clamp(t); return t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+const easeOut = t => 1 - Math.pow(1 - clamp(t), 3);
+const back = t => { t = clamp(t); const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+function hash2(a, b) {
+  let n = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+}
+function rng(seed) { let a = seed | 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+// ---------- beat grid and storyboard (scenes, camera and score all read these) ----------
+const BPM = 100, BEAT = 60 / BPM, b = n => n * BEAT;   // 40 beats = 10 bars = 24 s
+const SHOTS = [
+  { id: 'hook',  from: 0,     to: b(4)  },  // 701 verses. One swipe each.
+  { id: 'scroll',from: b(4),  to: b(8)  },  // a scroll unrolls, title, morphs into the phone
+  { id: 'feed',  from: b(8),  to: b(16) },  // one verse per screen, words, swipe
+  { id: 'lang',  from: b(16), to: b(20) },  // punch-in: the translation line changes language each beat
+  { id: 'life',  from: b(20), to: b(28) },  // जीवन में: age chips, meaning changes
+  { id: 'feat',  from: b(28), to: b(32) },  // free, no sign-up, offline, your place saved
+  { id: 'end',   from: b(32), to: DUR   },  // icon draws on, name, link; hold
+];
+const EVENTS = [
+  [b(2), 'swish'],
+  [b(5), 'bell'], [b(6), 'pluck', 0], [b(6.5), 'pluck', 2],
+  [b(9), 'tap'], [b(10), 'tap'], [b(11), 'tap'],
+  [b(12), 'swish'], [b(12.5), 'pop'], [b(13), 'pop'], [b(13.5), 'pop'], [b(14), 'pop'],
+  [b(14.5), 'swish'],
+  [b(17), 'tap'], [b(18), 'tap'], [b(19), 'tap'],
+  [b(21), 'swish'], [b(22), 'tap'], [b(24), 'tap'], [b(26), 'tap'],
+  [b(27.5), 'swish'],
+  [b(28), 'stamp'], [b(29), 'stamp'], [b(30), 'stamp'], [b(31), 'stamp'],
+  [b(33.5), 'bell'],
+];
+
+// ---------- the verses (from the app's own data) ----------
+const V247 = {
+  ref: 'Chapter 2 · Verse 47',
+  sa: ['कर्मण्येवाधिकारस्ते मा फलेषु कदाचन।', 'मा कर्मफलहेतुर्भूर्मा ते सङ्गोऽस्त्वकर्मणि'],
+  tl: ['karmaṇy-evādhikāras te mā phaleṣhu kadāchana', 'mā karma-phala-hetur bhūr mā te saṅgo ’stvakarmaṇi'],
+  en: 'You have a right to do your work, but not to its results. Do not work only for the results, and do not stop working either.',
+  hi: 'तुम्हारा अधिकार सिर्फ़ अपना काम करने पर है, उसके फल पर नहीं।',
+  words: ['karmaṇi — in duties', 'eva — only', 'adhikāraḥ — right', 'phaleṣhu — in the fruits'],
+};
+const V220 = {
+  ref: 'Chapter 2 · Verse 20',
+  sa: ['न जायते म्रियते वा कदाचि', 'न्नायं भूत्वा भविता वा न भूयः।', 'अजो नित्यः शाश्वतोऽयं पुराणो', 'न हन्यते हन्यमाने शरीरे'],
+  tl: ['na jāyate mriyate vā kadāchin', 'nāyaṁ bhūtvā bhavitā vā na bhūyaḥ', 'ajo nityaḥ śhāśhvato ’yaṁ purāṇo', 'na hanyate hanyamāne śharīre'],
+  tr: [
+    ['English', 'The soul is never born and never dies. It did not begin, and it will never end.', SERIF],
+    ['हिन्दी', 'आत्मा न कभी जन्म लेती है, न कभी मरती है। न इसका आरंभ है, न अंत।', DEVA],
+    ['मराठी', 'आत्मा कधी जन्मत नाही आणि कधी मरत नाही. त्याला ना सुरुवात आहे, ना शेवट.', DEVA],
+    ['தமிழ்', 'ஆத்மா ஒருபோதும் பிறப்பதில்லை, ஒருபோதும் இறப்பதில்லை.', DEVA],
+    ['गढ़वाळी', 'आत्मा न कभि पैदा होंदी, न कभि मरदी। न येकु शुरू ह्वे, न येकु अंत होलु।', DEVA],
+  ],
+  life: [
+    ['13–19', 'Your real identity isn’t your marks, clothes or followers. There is something in you that never fades.'],
+    ['20–29', 'Losing a job or getting a title doesn’t set your true worth. The self within is unshakeable.'],
+    ['30–59', 'Losing someone close hurts deeply. The Gita says the soul does not die. That belief gives you strength to carry it.'],
+    ['60+',   'What you truly are was never born and will never die. Spend your remaining time in peace and love, not fear.'],
+  ],
+};
+
+// ---------- text helpers ----------
+function wrap(text, f, maxW) {
+  ctx.save(); ctx.font = f;
+  const out = []; let cur = '';
+  for (const w of text.split(' ')) { const s = cur ? cur + ' ' + w : w; if (ctx.measureText(s).width > maxW && cur) { out.push(cur); cur = w; } else cur = s; }
+  if (cur) out.push(cur); ctx.restore(); return out;
+}
+function measure(text, f) { ctx.save(); ctx.font = f; const w = ctx.measureText(text).width; ctx.restore(); return w; }
+function txt(text, x, y, f, col, align = 'left', alpha = 1) {
+  if (alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha *= alpha; ctx.font = f; ctx.fillStyle = col; ctx.textAlign = align; ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y); ctx.restore();
+}
+// kinetic: words rise into place from behind a line mask, staggered
+function riseWords(text, cx, y, f, col, t0, t, o = {}) {
+  const { stagger = .06, dur = .45, size = 60, out = Infinity, hl = [], hlCol = INDIGO, id = text } = o;
+  if (t < t0 || t > out + .35) return;
+  const words = text.split(' '), sp = measure(' ', f), ws = words.map(w => measure(w, f));
+  const total = ws.reduce((a, c) => a + c, 0) + sp * (words.length - 1);
+  let x = cx - total / 2;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, y - size * .85, W, size * 1.7); ctx.clip();
+  words.forEach((w, i) => {
+    const p = easeOut(prog(t, t0 + i * stagger, t0 + i * stagger + dur));
+    const q = ease(prog(t, out + i * stagger * .5, out + i * stagger * .5 + .3));
+    const dy = (1 - p) * size * 1.2 - q * size * 1.2;
+    txt(w, x, y + dy, f, hl.includes(i) ? hlCol : col, 'left', 1);
+    x += ws[i] + sp;
+  });
+  ctx.restore();
+  if (t < out && t > t0 + dur) claim('cap:' + id, 'text', cx - total / 2, y - size * .7, total, size * 1.4);
+}
+// kinetic: letters drop in one by one with a small overshoot
+function dropLetters(text, cx, y, f, col, t0, t, o = {}) {
+  const { stagger = .045, size = 120 } = o; if (t < t0) return;
+  const chars = [...text], ws = chars.map(c => measure(c, f)), total = ws.reduce((a, c) => a + c, 0);
+  let x = cx - total / 2;
+  chars.forEach((c, i) => {
+    const p = prog(t, t0 + i * stagger, t0 + i * stagger + .4), s = back(p);
+    if (p > 0) { ctx.save(); ctx.translate(x + ws[i] / 2, y); ctx.globalAlpha = clamp(p * 3); ctx.translate(0, (1 - s) * -size * .5);
+      txt(c, -ws[i] / 2, 0, f, col); ctx.restore(); }
+    x += ws[i];
+  });
+  claim('title:' + text + y, 'text', cx - total / 2, y - size * .6, total, size * 1.2);
+}
+
+// ---------- layout registry (read by layout-check.mjs) ----------
+let LAYOUT = [];
+function claim(id, kind, x, y, w, h) {
+  const m = ctx.getTransform(), P = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([a, c]) => [m.a * a + m.c * c + m.e, m.b * a + m.d * c + m.f]);
+  const xs = P.map(p => p[0]), ys = P.map(p => p[1]);
+  const box = { id, kind, x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+  if (CLIPBOX) { // text clipped by the phone screen: claim only what is wholly visible
+    const c = CLIPBOX; if (box.x < c.x - 1 || box.y < c.y - 1 || box.x + box.w > c.x + c.w + 1 || box.y + box.h > c.y + c.h + 1) return;
+  }
+  LAYOUT.push(box);
+}
+let CLIPBOX = null;
+
+// ---------- ground: paper grain + drifting syllables (the scroll that never stops) ----------
+const paper = document.createElement('canvas'); paper.width = W; paper.height = H;
+(() => {
+  const p = paper.getContext('2d'), r = rng(11);
+  p.fillStyle = PAPER; p.fillRect(0, 0, W, H);
+  for (let i = 0; i < 70000; i++) { p.fillStyle = r() < .5 ? 'rgba(90,60,30,0.05)' : 'rgba(255,255,255,0.09)'; p.fillRect(r() * W, r() * H, 1 + r() * 1.4, 1 + r() * 1.4); }
+  p.strokeStyle = 'rgba(121,71,34,0.05)';
+  for (let i = 0; i < 220; i++) { const x = r() * W, y = r() * H, a = r() * 6.28, l = 6 + r() * 20; p.beginPath(); p.moveTo(x, y); p.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); p.stroke(); }
+  const g = p.createRadialGradient(W / 2, H / 2, W * .3, W / 2, H / 2, H * .7);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(70,40,15,0.16)'); p.fillStyle = g; p.fillRect(0, 0, W, H);
+})();
+const SYL = [...'कर्मण्येवाधिकारस्तेमाफलेषुकदाचनआत्मानित्यःशाश्वतोधर्मक्षेत्रेकुरुक्षेत्रे'].filter(c => /[क-ह]/.test(c));
+function drift(t, alpha = 1) {
+  ctx.save(); ctx.globalAlpha = .07 * alpha; ctx.fillStyle = INDIGO; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (let i = 0; i < 46; i++) {
+    const s = 40 + hash2(i, 3) * 90, sp = 30 + hash2(i, 4) * 50, x = hash2(i, 1) * W;
+    const y = ((hash2(i, 2) * (H + 300) - t * sp) % (H + 300) + H + 300) % (H + 300) - 150;
+    ctx.font = font(s, DEVA, 400); ctx.fillText(SYL[i % SYL.length], x + Math.sin(t * .6 + i) * 12, y);
+  }
+  ctx.restore();
+}
+
+// ---------- the phone (one object, used by feed / lang / life) ----------
+const PH = { x: 225, y: 420, w: 630, h: 1160, r: 74 };
+const SCR = { x: 245, y: 440, w: 590, h: 1120, r: 56 };
+const CX = SCR.x + 40, CW = SCR.w - 80;          // card content column
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function phoneBody(alpha = 1) {
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.shadowColor = 'rgba(40,20,5,0.28)'; ctx.shadowBlur = 60; ctx.shadowOffsetY = 26;
+  rr(PH.x, PH.y, PH.w, PH.h, PH.r); ctx.fillStyle = '#231a14'; ctx.fill(); ctx.restore();
+  ctx.save(); ctx.globalAlpha = alpha; rr(PH.x + 4, PH.y + 4, PH.w - 8, PH.h - 8, PH.r - 4); ctx.strokeStyle = 'rgba(255,255,255,0.10)'; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
+}
+function screenClip(fn) {
+  ctx.save(); rr(SCR.x, SCR.y, SCR.w, SCR.h, SCR.r); ctx.clip();
+  const m = ctx.getTransform(); const prev = CLIPBOX;
+  CLIPBOX = { x: m.a * SCR.x + m.e, y: m.d * (SCR.y + 130) + m.f, w: SCR.w * m.a, h: (SCR.h - 130) * m.d };
+  fn(); CLIPBOX = prev; ctx.restore();
+}
+function appBar(alpha = 1, ref = V247.ref, saved = 0) {
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.fillStyle = PAPER; ctx.fillRect(SCR.x, SCR.y, SCR.w, 130);
+  ctx.fillStyle = '#1c110a'; rr(540 - 70, SCR.y + 16, 140, 34, 17); ctx.fill();           // camera island
+  txt(ref, CX, SCR.y + 95, font(23, SERIF, 400), MUTED, 'left');
+  { const c = CLIPBOX; CLIPBOX = null; claim('bar:' + ref, 'text', CX, SCR.y + 80, measure(ref, font(23)), 30); CLIPBOX = c; }
+  heart(SCR.x + SCR.w - 108, SCR.y + 95, 15, saved); shareIcon(SCR.x + SCR.w - 56, SCR.y + 95);
+  ctx.fillStyle = EDGE; ctx.fillRect(SCR.x, SCR.y + 129, SCR.w, 1.5);
+  ctx.restore();
+}
+function heart(x, y, s, fillP = 0) {
+  ctx.save(); ctx.translate(x, y); ctx.beginPath();
+  ctx.moveTo(0, s * .9); ctx.bezierCurveTo(-s * 1.6, -s * .1, -s * .7, -s * 1.3, 0, -s * .45); ctx.bezierCurveTo(s * .7, -s * 1.3, s * 1.6, -s * .1, 0, s * .9);
+  ctx.lineWidth = 2.6; ctx.strokeStyle = INK2; ctx.stroke();
+  if (fillP > 0) { ctx.globalAlpha = fillP; ctx.fillStyle = INDIGO; ctx.fill(); }
+  ctx.restore();
+}
+function shareIcon(x, y) {
+  ctx.save(); ctx.translate(x, y); ctx.strokeStyle = INK2; ctx.lineWidth = 2.6; ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(0, 4); ctx.lineTo(0, -16); ctx.moveTo(-7, -9); ctx.lineTo(0, -16); ctx.lineTo(7, -9);
+  ctx.moveTo(-9, -3); ctx.lineTo(-13, -3); ctx.lineTo(-13, 15); ctx.lineTo(13, 15); ctx.lineTo(13, -3); ctx.lineTo(9, -3); ctx.stroke(); ctx.restore();
+}
+// a verse card; returns the y after the content. `show` gates each layer (0..1) for the build-up
+function verseCard(v, top, show = {}, trIdx = -1, trP = 1) {
+  const S = k => show[k] ?? 1;
+  let y = top;
+  const fs = v.sa.length > 2 ? 31 : 29, fl = font(fs, DEVA, 600);
+  v.sa.forEach((l, i) => { const a = S('sa'), d = (1 - easeOut(a)) * 26;
+    txt(l, 540, y + d, fl, INK, 'center', a); if (a > .9) claim('sa' + l, 'text', 540 - measure(l, fl) / 2, y - fs * .7, measure(l, fl), fs * 1.4); y += fs * 1.55; });
+  y += 14;
+  const ft = font(21, SERIF, 400, 'italic');
+  v.tl.forEach(l => { const a = S('tl'); txt(l, 540, y, ft, MUTED, 'center', a); if (a > .9) claim('tl' + l, 'text', 540 - measure(l, ft) / 2, y - 14, measure(l, ft), 28); y += 32; });
+  y += 22; ctx.save(); ctx.globalAlpha = S('tl'); ctx.fillStyle = INDIGO; ctx.fillRect(540 - 30, y, 60, 2.5); ctx.restore(); y += 40;
+  if (v.en && trIdx < 0) {
+    const fe = font(29, SERIF, 400), a = S('en');
+    wrap(v.en, fe, CW).forEach(l => { txt(l, CX, y + (1 - easeOut(a)) * 20, fe, INK, 'left', a); if (a > .9) claim('en' + l, 'text', CX, y - 18, measure(l, fe), 36); y += 42; });
+    y += 18;
+    const fh = font(27, DEVA, 400), a2 = S('hi');
+    wrap(v.hi, fh, CW).forEach(l => { txt(l, CX, y + (1 - easeOut(a2)) * 20, fh, INK2, 'left', a2); if (a2 > .9) claim('hi' + l, 'text', CX, y - 18, measure(l, fh), 36); y += 44; });
+  } else if (trIdx >= 0) {
+    const [name, text, fam] = v.tr[trIdx];
+    // language chip
+    const fc = font(22, DEVA, 600), cw = measure(name, fc) + 36;
+    ctx.save(); ctx.globalAlpha = trP; rr(CX, y - 20, cw, 40, 20); ctx.fillStyle = INDIGO; ctx.fill(); ctx.restore();
+    txt(name, CX + 18, y + 1, fc, PAPER, 'left', trP); claim('chip' + name, 'text', CX, y - 20, cw, 40);
+    y += 52;
+    const ff = font(fam === SERIF ? 30 : 28, fam, 400);
+    wrap(text, ff, CW).forEach(l => { txt(l, CX, y + (1 - easeOut(trP)) * 16, ff, INK, 'left', trP); if (trP > .9) claim('tr' + l, 'text', CX, y - 20, measure(l, ff), 40); y += 46; });
+  }
+  return y;
+}
+
+// ---------- scenes ----------
+function sceneHook(t) {
+  drift(t);
+  const k = 1 + .05 * prog(t, 0, b(4));
+  ctx.save(); ctx.translate(540, 800); ctx.scale(k, k); ctx.translate(-540, -800);
+  const f = font(400, SERIF, 700), y = 790 - 30 * prog(t, 0, b(4));
+  txt('701', 540, y, f, INDIGO, 'center'); claim('701', 'text', 540 - measure('701', f) / 2, y - 170, measure('701', f), 320);
+  const fs = font(54, SERIF, 400, 'italic'); txt('verses of the Bhagavad Gita', 540, y + 230, fs, INK, 'center');
+  claim('verses', 'text', 540 - measure('verses of the Bhagavad Gita', fs) / 2, y + 200, measure('verses of the Bhagavad Gita', fs), 64);
+  ctx.restore();
+  riseWords('One swipe each.', 540, 1220, font(80, SERIF, 700), INK, b(2), t, { size: 80, hl: [1], out: b(3.6) });
+  // swipe-up chevrons
+  for (let i = 0; i < 3; i++) {
+    const p = (t * 1.4 + i / 3) % 1, a = Math.sin(p * Math.PI) * prog(t, b(2), b(2.5));
+    ctx.save(); ctx.globalAlpha = a * .8; ctx.strokeStyle = INDIGO; ctx.lineWidth = 6; ctx.lineCap = ctx.lineJoin = 'round';
+    const yy = 1440 - p * 90; ctx.beginPath(); ctx.moveTo(510, yy + 18); ctx.lineTo(540, yy); ctx.lineTo(570, yy + 18); ctx.stroke(); ctx.restore();
+  }
+}
+
+function roller(y, x0, x1, alpha = 1) {
+  ctx.save(); ctx.globalAlpha = alpha;
+  const g = ctx.createLinearGradient(0, y - 22, 0, y + 22); g.addColorStop(0, '#a5683a'); g.addColorStop(.45, WOOD); g.addColorStop(1, '#4a2a12');
+  ctx.fillStyle = g; rr(x0, y - 20, x1 - x0, 40, 20); ctx.fill();
+  ctx.fillStyle = '#4a2a12'; [x0 - 14, x1 - 10].forEach(x => { rr(x, y - 30, 24, 60, 10); ctx.fill(); });
+  ctx.restore();
+}
+function sceneScroll(t) {
+  drift(t);
+  const L = t - b(4);
+  const open = easeOut(prog(L, 0, b(1.6)));
+  const morph = ease(prog(L, b(2.9), b(4)));
+  // paper rect: scroll -> phone screen
+  const top = 440, bot = lerp(470, 1500, open);
+  const rx = lerp(160, SCR.x, morph), ry = lerp(top, SCR.y, morph), rw = lerp(760, SCR.w, morph), rh = lerp(bot - top, SCR.h, morph), rad = lerp(0, SCR.r, morph);
+  phoneBody(morph);
+  ctx.save(); ctx.shadowColor = 'rgba(60,30,10,0.18)'; ctx.shadowBlur = 30 * (1 - morph); ctx.shadowOffsetY = 12;
+  rr(rx, ry, rw, rh, rad); ctx.fillStyle = morph > .5 ? PAPER : CARD; ctx.fill(); ctx.restore();
+  ctx.save(); rr(rx, ry, rw, rh, rad); ctx.clip();
+  // faint ruled lines on the scroll
+  ctx.globalAlpha = .5 * (1 - morph); ctx.strokeStyle = 'rgba(121,71,34,0.10)'; ctx.lineWidth = 1.5;
+  for (let y = 520; y < 1480; y += 48) { ctx.beginPath(); ctx.moveTo(200, y); ctx.lineTo(880, y); ctx.stroke(); }
+  ctx.globalAlpha = 1 - prog(L, b(2.7), b(3.3));
+  const fd = font(40, DEVA, 600);
+  V247.sa.forEach((l, i) => { txt(l, 540, 590 + i * 80, fd, INK, 'center'); if (open > .99 && L < b(2.7)) claim('ssa' + i, 'text', 540 - measure(l, fd) / 2, 590 + i * 80 - 35, measure(l, fd), 70); });
+  const fi = font(27, SERIF, 400, 'italic');
+  V247.tl.forEach((l, i) => txt(l, 540, 790 + i * 42, fi, MUTED, 'center'));
+  ctx.fillStyle = INDIGO; ctx.fillRect(500, 900, 80, 3);
+  dropLetters('Gita Scroll', 540, 1040, font(124, SERIF, 700), INDIGO, b(6), t, { size: 124 });
+  ctx.restore();
+  // rollers ride the paper edges, then leave
+  const ra = 1 - prog(L, b(2.9), b(3.4));
+  if (ra > 0) { roller(top - 8, 130, 950, ra); roller(bot + 8, 130, 950, ra); }
+  // app bar fades in as the paper becomes a screen
+  if (morph > .6) screenClip(() => appBar(prog(morph, .6, 1)));
+}
+
+const FEED_TOP = SCR.y + 190;
+function sceneFeed(t) {
+  drift(t, .6);
+  const L = t - b(8);
+  riseWords('One verse per screen.', 540, 300, font(62, SERIF, 700), INK, b(8), t, { size: 62, hl: [1], out: b(11.6) });
+  riseWords('Word by word.', 540, 300, font(62, SERIF, 700), INK, b(12), t, { size: 62, hl: [0, 2], out: b(13.9) });
+  riseWords('Swipe for the next.', 540, 300, font(62, SERIF, 700), INK, b(14.2), t, { size: 62, hl: [0], out: DUR });
+  phoneBody();
+  const sw = ease(prog(t, b(14.5), b(15.2)));           // swipe 2.47 -> 2.20
+  screenClip(() => {
+    ctx.fillStyle = PAPER; ctx.fillRect(SCR.x, SCR.y, SCR.w, SCR.h);
+    ctx.save(); ctx.translate(0, -sw * SCR.h);
+    verseCard(V247, FEED_TOP, { sa: prog(t, b(8), b(8.6)), tl: prog(t, b(9), b(9.5)), en: prog(t, b(10), b(10.6)), hi: prog(t, b(11), b(11.6)) });
+    ctx.restore();
+    if (sw > 0) { ctx.save(); ctx.translate(0, (1 - sw) * SCR.h); verseCard(V220, FEED_TOP, {}, 0, 1); ctx.restore(); }
+    // Words sheet
+    const op = ease(prog(t, b(11.6), b(12.2))) * (1 - ease(prog(t, b(14.1), b(14.5))));
+    if (op > 0) {
+      ctx.save(); ctx.fillStyle = `rgba(28,17,10,${.3 * op})`; ctx.fillRect(SCR.x, SCR.y, SCR.w, SCR.h);
+      const sh = 470, sy = SCR.y + SCR.h - sh * op;
+      ctx.shadowColor = 'rgba(0,0,0,.2)'; ctx.shadowBlur = 30; rr(SCR.x, sy, SCR.w, sh + 60, 36); ctx.fillStyle = CARD; ctx.fill(); ctx.restore();
+      ctx.save(); ctx.fillStyle = EDGE; rr(540 - 36, sy + 16, 72, 7, 4); ctx.fill(); ctx.restore();
+      txt('Words', CX, sy + 70, font(34, SERIF, 700), INK); claim('wordsT', 'text', CX, sy + 50, 110, 42);
+      V247.words.forEach((w, i) => {
+        const p = back(prog(t, b(12.5 + i * .5), b(12.5 + i * .5) + .35)); if (p <= 0) return;
+        const [a, m] = w.split(' — '), fa = font(27, SERIF, 400, 'italic'), fm = font(27, SERIF, 400);
+        const y = sy + 145 + i * 74, wa = measure(a, fa), wm = measure('  ' + m, fm);
+        ctx.save(); ctx.translate(CX, y); ctx.scale(p, p); ctx.translate(-CX, -y);
+        rr(CX, y - 28, wa + wm + 40, 56, 28); ctx.fillStyle = PAPER2; ctx.fill();
+        txt(a, CX + 20, y, fa, INDIGO); txt('  ' + m, CX + 20 + wa, y, fm, INK); ctx.restore();
+        if (p > .99) claim('w' + i, 'text', CX, y - 28, wa + wm + 40, 56);
+      });
+    }
+    appBar(1, sw > .5 ? V220.ref : V247.ref);
+    // the thumb: a soft touch circle on taps and the swipe
+    touch(t, b(11.5), 700, 1500, 700, 1500);
+    touch(t, b(14.3), 640, 1400, 640, 820, .7);
+  });
+  claim('phone', 'keep', PH.x, PH.y, PH.w, PH.h);
+}
+function touch(t, t0, x0, y0, x1, y1, d = .45) {
+  const p = prog(t, t0, t0 + d); if (p <= 0 || p >= 1) return;
+  const e = ease(p), a = Math.sin(p * Math.PI);
+  ctx.save(); ctx.globalAlpha = .35 * a; ctx.fillStyle = INDIGO; ctx.beginPath(); ctx.arc(lerp(x0, x1, e), lerp(y0, y1, e), 42, 0, 7); ctx.fill(); ctx.restore();
+}
+
+function sceneLang(t) {
+  drift(t, .6);
+  riseWords("Read it in your language.", 540, 250, font(60, SERIF, 700), INK, b(16), t, { size: 60, hl: [4], out: DUR });
+  const k = lerp(1, 1.2, easeOut(prog(t, b(16), b(16.6)))), fy = 1180;
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 400, W, 1250); ctx.clip();
+  ctx.translate(540, fy); ctx.scale(k, k); ctx.translate(-540, -fy);
+  phoneBody();
+  const step = Math.min(4, Math.floor((t - b(16)) / BEAT)), local = (t - b(16)) - step * BEAT;
+  const idx = step === 0 ? 1 : step;                           // Hindi, Hindi, Marathi, Tamil, Garhwali
+  const idxs = [1, 1, 2, 3, 4][step];
+  screenClip(() => {
+    ctx.fillStyle = PAPER; ctx.fillRect(SCR.x, SCR.y, SCR.w, SCR.h);
+    verseCard(V220, FEED_TOP, {}, idxs, step === 0 ? 1 : easeOut(local / .35));
+    appBar(1, V220.ref);
+  });
+  ctx.restore();
+  // the language list under the caption, current one lit
+  const names = ['हिन्दी', 'मराठी', 'தமிழ்', 'गढ़वाळी'], fl = font(32, DEVA, 600);
+  const ws = names.map(n => measure(n, fl) + 44), tot = ws.reduce((a, c) => a + c, 0) + 18 * 3;
+  let x = 540 - tot / 2;
+  names.forEach((n, i) => {
+    const on = idxs - 1 === i, a = prog(t, b(16) + .1 * i, b(16) + .1 * i + .3);
+    ctx.save(); ctx.globalAlpha = a; rr(x, 318, ws[i], 54, 27);
+    if (on) { ctx.fillStyle = INDIGO; ctx.fill(); } else { ctx.strokeStyle = EDGE; ctx.lineWidth = 2; ctx.stroke(); }
+    ctx.restore(); txt(n, x + 22, 346, fl, on ? PAPER : INK2, 'left', a);
+    if (a > .99) claim("ln" + i, "text", x, 318, ws[i], 54);
+    x += ws[i] + 18;
+  });
+}
+
+function sceneLife(t) {
+  drift(t, .6);
+  const L = t - b(20);
+  // caption: जीवन में, then the line under it changes
+  const fd = font(76, DEVA, 700);
+  { const p = back(prog(t, b(20), b(20.5))); ctx.save(); ctx.translate(540, 270); ctx.scale(p, p); txt('जीवन में', 0, 0, fd, INDIGO, 'center'); ctx.restore();
+    if (p > .99) claim('jeevan', 'text', 540 - measure('जीवन में', fd) / 2, 225, measure('जीवन में', fd), 90); }
+  riseWords('what a verse means for your life', 540, 362, font(40, SERIF, 400, 'italic'), INK2, b(20.5), t, { size: 40, stagger: .04, out: b(23.6) });
+  riseWords('written for your age', 540, 362, font(40, SERIF, 400, 'italic'), INK2, b(24), t, { size: 40, stagger: .04, hl: [3], out: b(27.3) });
+  const off = -ease(prog(t, b(27.5), b(28))) * 1500;          // the phone swipes away
+  const n0 = LAYOUT.length;
+  ctx.save(); ctx.translate(0, off);
+  phoneBody();
+  const scroll = ease(prog(L, b(0.5), b(1.2))) * 400;
+  screenClip(() => {
+    ctx.fillStyle = PAPER; ctx.fillRect(SCR.x, SCR.y, SCR.w, SCR.h);
+    ctx.save(); ctx.translate(0, -scroll);
+    let y = verseCard(V220, FEED_TOP, {}, 1, 1) + 20;
+    // the fold
+    const open = ease(prog(t, b(21), b(21.6)));
+    ctx.save(); rr(CX - 16, y, CW + 32, lerp(76, 520, open), 22); ctx.fillStyle = CARD; ctx.fill(); ctx.strokeStyle = EDGE; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+    const fh = font(30, DEVA, 700); txt('जीवन में', CX + 8, y + 38, fh, INDIGO); claim('foldH', 'text', CX + 8, y + 18, measure('जीवन में', fh), 40);
+    ctx.save(); ctx.translate(CX + CW - 10, y + 38); ctx.rotate(open * Math.PI); ctx.strokeStyle = INDIGO; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-10, -5); ctx.lineTo(0, 5); ctx.lineTo(10, -5); ctx.stroke(); ctx.restore();
+    if (open > .2) {
+      const sel = clamp(Math.floor((t - b(22)) / b(2)), 0, 3), selP = t < b(22) ? 0 : 1;
+      const chips = V220.life.map(l => l[0]), fc = font(24, SERIF, 700), cw = (CW - 3 * 10) / 4;
+      chips.forEach((c, i) => {
+        const x = CX + i * (cw + 10), cy = y + 100, on = selP && i === sel;
+        ctx.save(); ctx.globalAlpha = prog(open, .2, .8); rr(x, cy - 24, cw, 48, 24);
+        if (on) { ctx.fillStyle = INDIGO; ctx.fill(); } else { ctx.strokeStyle = EDGE; ctx.lineWidth = 2; ctx.stroke(); }
+        ctx.restore(); txt(c, x + cw / 2, cy + 1, fc, on ? PAPER : INK2, 'center', prog(open, .2, .8));
+        if (open > .99) claim('age' + i, 'text', x, cy - 24, cw, 48);
+      });
+      if (selP) {
+        const local = (t - b(22)) - sel * b(2), a = easeOut(local / .4) * (sel < 3 ? 1 - prog(local, b(2) - .15, b(2)) : 1);
+        const fl = font(30, SERIF, 400);
+        wrap(V220.life[sel][1], fl, CW - 10).forEach((l, i) => { const yy = y + 175 + i * 46 + (1 - a) * 14; txt(l, CX + 4, yy, fl, INK, 'left', a);
+          if (a > .99) claim('life' + i, 'text', CX + 4, yy - 20, measure(l, fl), 40); });
+      }
+    }
+    ctx.restore();
+    appBar(1, V220.ref);
+    touch(t, b(20.8), 760, 1240, 760, 1240);
+    touch(t, b(21.8), 330, 1150, 330, 1150, .35);
+    touch(t, b(23.8), 470, 1150, 470, 1150, .35);
+    touch(t, b(25.8), 610, 1150, 610, 1150, .35);
+    touch(t, b(27.4), 640, 1400, 640, 700, .5);
+  });
+  if (off > -5) claim('phone', 'keep', PH.x, PH.y, PH.w, PH.h); else LAYOUT.length = n0;
+  ctx.restore();
+}
+
+function check(x, y, p) {
+  if (p <= 0) return;
+  ctx.save(); ctx.strokeStyle = INDIGO; ctx.lineWidth = 11; ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.setLineDash([120, 120]); ctx.lineDashOffset = 120 * (1 - p);
+  ctx.beginPath(); ctx.moveTo(x - 24, y); ctx.lineTo(x - 6, y + 20); ctx.lineTo(x + 30, y - 26); ctx.stroke(); ctx.restore();
+}
+function sceneFeat(t) {
+  drift(t);
+  const items = ['Free.', 'No sign-up.', 'Works offline.', 'Your place, saved.'];
+  const up = ease(prog(t, b(31.6), b(32))) * 1400;
+  ctx.save(); ctx.translate(0, -up);
+  items.forEach((s, i) => {
+    const t0 = b(28 + i), p = prog(t, t0, t0 + .3); if (p <= 0) return;
+    const sz = 92, f = font(sz, SERIF, 700), w = measure(s, f), y = 640 + i * 200, x0 = 540 - (w + 90) / 2;
+    const sc = lerp(1.35, 1, back(p));
+    ctx.save(); ctx.translate(540, y); ctx.scale(sc, sc); ctx.globalAlpha = clamp(p * 2.5);
+    txt(s, -(w + 90) / 2 + 90, 0, f, i === 0 ? INDIGO : INK); ctx.restore();
+    check(x0 + 30, y, prog(t, t0 + .12, t0 + .45));
+    if (p >= 1 && up < 1) claim('feat' + i, 'text', x0, y - sz * .6, w + 90, sz * 1.2);
+  });
+  ctx.restore();
+}
+
+const ICON = {
+  book: 'M16 9.5C12.2 7 7.6 6.8 4 7.8V20.3c3.6-1 8.2-.8 12 1.7 3.8-2.5 8.4-2.7 12-1.7V7.8c-3.6-1-8.2-.8-12 1.7z',
+  spine: 'M16 9.5V22',
+  lines: ['M7 11.4c2-.4 3.9-.2 6 .6', 'M7 14.4c2-.4 3.9-.2 6 .6', 'M19 12c2.1-.8 4-1 6-.6', 'M19 15c2.1-.8 4-1 6-.6'],
+  stand: ['M9.5 23.5 22.5 29.5', 'M22.5 23.5 9.5 29.5'],
+};
+function strokeOn(d, p, len) {
+  if (p <= 0) return; ctx.save(); ctx.setLineDash([len, len]); ctx.lineDashOffset = len * (1 - clamp(p)); ctx.stroke(new Path2D(d)); ctx.restore();
+}
+function sceneEnd(t) {
+  drift(t, prog(t, b(32), b(33)));
+  const L = t - b(32);
+  ctx.save(); ctx.translate(540, 700); const s = 13 * (1 + .03 * prog(L, 0, DUR - b(32))); ctx.scale(s, s); ctx.translate(-16, -18.2);
+  ctx.strokeStyle = INDIGO; ctx.lineWidth = 1.45; ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.save(); ctx.globalAlpha = prog(L, b(1.2), b(2)); ctx.fillStyle = PAPER2; ctx.fill(new Path2D(ICON.book)); ctx.restore();
+  strokeOn(ICON.book, prog(L, 0, b(1.6)), 70);
+  strokeOn(ICON.spine, prog(L, b(1), b(1.5)), 14);
+  ICON.lines.forEach((d, i) => strokeOn(d, prog(L, b(1.2 + i * .15), b(1.6 + i * .15)), 8));
+  ICON.stand.forEach((d, i) => strokeOn(d, prog(L, b(.6 + i * .3), b(1.2 + i * .3)), 16));
+  ctx.restore();
+  claim('icon', 'keep', 540 - 160, 700 - 150, 320, 300);
+  dropLetters('Gita Scroll', 540, 1010, font(128, SERIF, 700), INK, b(33.5), t, { size: 128 });
+  riseWords('the Bhagavad Gita, one verse at a time', 540, 1118, font(40, SERIF, 400, 'italic'), INK2, b(34.4), t, { size: 40, stagger: .04 });
+  const pu = back(prog(t, b(35.3), b(35.8)));
+  if (pu > 0) {
+    const fu = font(40, SERIF, 700), url = 'gita-scroll-f06.pages.dev', w = measure(url, fu) + 70;
+    ctx.save(); ctx.translate(540, 1250); ctx.scale(pu, pu); rr(-w / 2, -40, w, 80, 40); ctx.fillStyle = INDIGO; ctx.fill(); txt(url, 0, 2, fu, PAPER, 'center'); ctx.restore();
+    if (pu >= 1) claim('url', 'text', 540 - w / 2, 1210, w, 80);
+  }
+  const fa = font(32, SERIF, 400), a = prog(t, b(36.2), b(36.8)), line = 'Free · Open the link · Add to Home Screen';
+  txt(line, 540, 1360, fa, MUTED, 'center', a); if (a >= 1) claim('add', 'text', 540 - measure(line, fa) / 2, 1340, measure(line, fa), 40);
+}
+
+const SCENES = { hook: sceneHook, scroll: sceneScroll, feed: sceneFeed, lang: sceneLang, life: sceneLife, feat: sceneFeat, end: sceneEnd };
+function draw(frame) {
+  const t = frame / FPS; LAYOUT = []; CLIPBOX = null;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.filter = 'none';
+  ctx.drawImage(paper, 0, 0);
+  const shot = SHOTS.find(s => t >= s.from && t < s.to) || SHOTS[SHOTS.length - 1];
+  SCENES[shot.id](t);
+  window.LAYOUT = LAYOUT;
+}
+window.draw = draw; window.FRAMES = FRAMES; window.FPS = FPS;
+window.CUES = SHOTS.slice(1).map(s => s.from);
+
+// ---------- score: tanpura drone, santoor-like plucks, soft tabla-ish pulse; written for this film ----------
+// D drone (Sa-Pa). Layers enter one per bar. Each cut arrives on a bar line where the melody resolves to Sa.
+window.SCORE = ac => {
+  const T0 = ac.currentTime + (ac instanceof OfflineAudioContext ? 0 : .05);
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3; comp.connect(ac.destination);
+  const master = ac.createGain(); master.gain.setValueAtTime(.9, T0); master.gain.setValueAtTime(.9, T0 + DUR - 1.6); master.gain.linearRampToValueAtTime(0, T0 + DUR); master.connect(comp);
+  // a little room
+  const verb = ac.createConvolver(), len = ac.sampleRate * 2.2, ir = ac.createBuffer(2, len, ac.sampleRate), r = rng(5);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (r() * 2 - 1) * Math.pow(1 - i / len, 3); }
+  verb.buffer = ir; const wet = ac.createGain(); wet.gain.value = .28; verb.connect(wet); wet.connect(master);
+  const bus = (g) => { const n = ac.createGain(); n.gain.value = g; n.connect(master); n.connect(verb); return n; };
+  const DR = bus(.5), PL = bus(.55), PC = bus(.5), FX = bus(.5);
+  const noiseBuf = (() => { const n = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = n.getChannelData(0), rr2 = rng(9); for (let i = 0; i < d.length; i++) d[i] = rr2() * 2 - 1; return n; })();
+
+  // tanpura: a plucked buzzy string every beat, pattern Pa Sa' Sa' Sa
+  function tanpura(t, m, g = .14) {
+    const o = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), e = ac.createGain();
+    o.type = 'sawtooth'; o2.type = 'sawtooth'; o.frequency.value = hz(m); o2.frequency.value = hz(m) * 1.003;
+    f.type = 'bandpass'; f.Q.value = 1.4; f.frequency.setValueAtTime(2400, t); f.frequency.exponentialRampToValueAtTime(700, t + 2.2);
+    e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g, t + .04); e.gain.exponentialRampToValueAtTime(.001, t + 2.6);
+    o.connect(f); o2.connect(f); f.connect(e); e.connect(DR); o.start(t); o2.start(t); o.stop(t + 2.7); o2.stop(t + 2.7);
+  }
+  const TP = [45, 50, 50, 38];                     // A2, D3, D3, D2
+  for (let i = 0; i < 40; i++) tanpura(T0 + b(i), TP[i % 4], i < 2 ? .1 : .13);
+
+  // santoor-like pluck: two detuned sines + a metallic partial, quick decay
+  function pluck(t, m, g = .22) {
+    [1, 2.01, 3.98].forEach((k, j) => {
+      const o = ac.createOscillator(), e = ac.createGain(); o.type = j ? 'sine' : 'triangle'; o.frequency.value = hz(m) * k;
+      const gg = g * [1, .35, .12][j]; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(gg, t + .005); e.gain.exponentialRampToValueAtTime(.0008, t + (j ? .5 : 1.1));
+      o.connect(e); e.connect(PL); o.start(t); o.stop(t + 1.2);
+    });
+  }
+  // melody per bar (8 eighth-notes; null = rest). D major pentatonic-ish: D E F# A B. Bars before a cut end on A, the cut bar starts on D.
+  const D = 62, E = 64, Fs = 66, A = 69, B = 71, D2 = 74, A1 = 57;
+  const BARS = [
+    [null, null, A1, null, D, null, Fs, A1],            // 0 hook: a few quiet notes
+    [D, null, Fs, A, null, B, A, null],                 // 1 scroll
+    [D2, null, B, A, Fs, null, E, A1],                  // 2 feed
+    [D, Fs, A, null, B, A, Fs, A1],                     // 3 feed (words, swipe)
+    [D, null, E, Fs, A, null, Fs, E],                   // 4 languages
+    [D, null, A, null, B, A, Fs, null],                 // 5 life
+    [Fs, null, E, D, E, null, Fs, A1],                  // 6 life
+    [D, Fs, A, D2, A, Fs, E, A1],                       // 7 features
+    [D, null, null, null, A, null, Fs, null],           // 8 end
+    [D, null, null, null, null, null, null, null],      // 9 hold
+  ];
+  BARS.forEach((bar, i) => bar.forEach((m, j) => { if (m) pluck(T0 + b(i * 4 + j * .5), m, i === 0 ? .13 : i >= 8 ? .16 : .2); }));
+
+  // soft percussion: 'dha' (low pitch-drop thump) and 'na' (bright tick), entering bar 2 and bar 3
+  function dha(t, g = .5) { const o = ac.createOscillator(), e = ac.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(58, t + .25);
+    e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g, t + .006); e.gain.exponentialRampToValueAtTime(.001, t + .45); o.connect(e); e.connect(PC); o.start(t); o.stop(t + .5); }
+  function na(t, g = .16) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), e = ac.createGain(); s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = 3200; f.Q.value = 6;
+    e.gain.setValueAtTime(g, t); e.gain.exponentialRampToValueAtTime(.001, t + .09); s.connect(f); f.connect(e); e.connect(PC); s.start(t); s.stop(t + .1);
+    const o = ac.createOscillator(), e2 = ac.createGain(); o.frequency.value = 620; e2.gain.setValueAtTime(g * .9, t); e2.gain.exponentialRampToValueAtTime(.001, t + .16); o.connect(e2); e2.connect(PC); o.start(t); o.stop(t + .2); }
+  for (let i = 0; i < 32; i++) {                   // bars 0..7; the end card (bars 8-9) drops back to drone and plucks
+    const t = T0 + b(i), bar = Math.floor(i / 4), pos = i % 4;
+    if (bar >= 2 && (pos === 0 || pos === 2)) dha(t, (pos === 0 ? .42 : .3) * (bar === 2 ? .55 : 1));
+    if (bar >= 3) { na(t + b(.5)); if (pos === 3) na(t + b(.75), .1); }
+    if (bar >= 1 && bar < 3 && pos === 2) na(t, .1);
+  }
+  // sound effects, one per visible action
+  function swish(t) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), e = ac.createGain(); s.buffer = noiseBuf; f.type = 'bandpass'; f.Q.value = 1.2;
+    f.frequency.setValueAtTime(600, t); f.frequency.exponentialRampToValueAtTime(4200, t + .3); e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.16, t + .12); e.gain.exponentialRampToValueAtTime(.001, t + .38);
+    s.connect(f); f.connect(e); e.connect(FX); s.start(t); s.stop(t + .4); }
+  function tap(t) { const o = ac.createOscillator(), e = ac.createGain(); o.frequency.value = 1500; e.gain.setValueAtTime(.06, t); e.gain.exponentialRampToValueAtTime(.001, t + .05); o.connect(e); e.connect(FX); o.start(t); o.stop(t + .06); }
+  function pop(t) { const o = ac.createOscillator(), e = ac.createGain(); o.frequency.setValueAtTime(500, t); o.frequency.exponentialRampToValueAtTime(900, t + .08); e.gain.setValueAtTime(.1, t); e.gain.exponentialRampToValueAtTime(.001, t + .14); o.connect(e); e.connect(FX); o.start(t); o.stop(t + .15); }
+  function bell(t) { [1, 2.76, 5.4, 8.93].forEach((k, j) => { const o = ac.createOscillator(), e = ac.createGain(); o.frequency.value = hz(74) * k;
+    e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.09 / (j + 1), t + .004); e.gain.exponentialRampToValueAtTime(.0005, t + 3.2 / (j * .6 + 1)); o.connect(e); e.connect(FX); o.start(t); o.stop(t + 3.3); }); }
+  function stamp(t) { const s = ac.createBufferSource(), f = ac.createBiquadFilter(), e = ac.createGain(); s.buffer = noiseBuf; f.type = 'lowpass'; f.frequency.value = 1800;
+    e.gain.setValueAtTime(.07, t); e.gain.exponentialRampToValueAtTime(.001, t + .12); s.connect(f); f.connect(e); e.connect(FX); s.start(t); s.stop(t + .13); }
+  const SFX = { swish, tap, pop, bell, stamp, pluck: (t, k) => pluck(t, [D2, B, A][k] + 12, .1) };
+  EVENTS.forEach(([s, name, arg]) => SFX[name](T0 + s, arg));
+};
+
+// live preview (render.mjs loads with ?render)
+if (!new URLSearchParams(location.search).has('render')) {
+  let start = performance.now();
+  const loop = () => { draw(Math.floor((performance.now() - start) / 1000 * FPS) % FRAMES); requestAnimationFrame(loop); };
+  loop();
+  addEventListener('click', () => { const ac = new AudioContext(); window.SCORE(ac); start = performance.now() + 50; }, { once: true });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gita Scroll: the Bhagavad Gita, one verse at a time</title>
+<meta name="description" content="All 700 verses of the Bhagavad Gita, one per screen: Sanskrit with plain English and the meaning in Hindi and other Indian languages. Free, no sign-up, works offline.">
+<meta name="theme-color" content="#140d09">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Gita Scroll">
+<meta property="og:title" content="Gita Scroll: the Bhagavad Gita, one verse at a time">
+<meta property="og:description" content="All 700 verses in Sanskrit with plain English and the meaning in Hindi and other Indian languages. Free, no sign-up, works offline.">
+<meta property="og:url" content="https://gita-scroll-f06.pages.dev/">
+<meta property="og:image" content="https://gita-scroll-f06.pages.dev/og.png?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://gita-scroll-f06.pages.dev/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Gita Scroll","url":"https://gita-scroll-f06.pages.dev/","applicationCategory":"BookApplication","operatingSystem":"Any (web browser)","inLanguage":["en","hi","sa","mr","ta"],"description":"Read the Bhagavad Gita one verse at a time: all 701 verses in Sanskrit with transliteration, simple English and Hindi meaning, word by word, and what each verse means in daily life for your age. Free, no sign-up, works offline.","offers":{"@type":"Offer","price":"0","priceCurrency":"INR"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Gita Scroll","url":"https://gita-scroll-f06.pages.dev/","potentialAction":{"@type":"SearchAction","target":"https://gita-scroll-f06.pages.dev/app?q={search_term_string}","query-input":"required name=search_term_string"}}</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script>
+  // Home-screen icons go straight to the reader. A shared verse link (/#v2-47) goes straight to the reader only for
+  // people who have been here before; first-time visitors see this page, and Start reading opens that verse.
+  (() => {
+    let seen = false; try { seen = !!(localStorage.seenLanding || localStorage.last); localStorage.seenLanding = '1'; } catch (e) {}
+    const verse = /^#(v\d+-\d+|c\d+)$/.test(location.hash);
+    // Tapping the title in the reader brings people here on purpose, even from the home-screen app.
+    let asked = false; try { asked = sessionStorage.goHome === '1'; sessionStorage.removeItem('goHome'); } catch (e) {}
+    if (!asked && (matchMedia('(display-mode: standalone)').matches || navigator.standalone || (verse && seen)))
+      location.replace('app' + location.search + location.hash);
+  })();
+</script>
+<script>
+  // The floating book needs WebGL. With it: "will3d" (scroll story) or, for reduced motion, "still3d" (the open book at rest).
+  // Without it the story's four steps simply stack as text.
+  (() => { let gl = false; try { const c = document.createElement('canvas'); gl = !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) {}
+    if (gl) document.documentElement.classList.add(matchMedia('(prefers-reduced-motion: reduce)').matches ? 'still3d' : 'will3d'); })();
+</script>
+<link rel="preload" href="/fonts/Sentient-400-e5b6d8.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/Sentient-300-e9cae4.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/HankenGrotesk-latin-b53c9b.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+/* Hallmark · shape: Narrative Workflow (draw b80b9c, swapped from Marquee Hero: the product needs explaining in seconds) · genre: editorial · theme: Atelier (project system)
+ * hero: Stage · nav: search-led bar · footer: colophon block · signature: a real verse sheet, Sanskrit with simple Hindi and plain English, as the app shows it
+ * axes: light/roman-serif/cool · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V4 · weakest: E, four stages could read as four features; gave each a different real object (an index, a switcher, a search, a set of steps) */
+@import url("./tokens.css");
+@import url("./base.css");
+
+:root {
+  --font-display: "Sentient", "Noto Serif Devanagari", Georgia, serif;
+  --font-body: "Hanken Grotesk", "Noto Sans Devanagari", "Nirmala UI", system-ui, sans-serif;
+  --container: 76rem;
+  --nav-h: 72px;
+}
+
+body { color: var(--color-ink-2); line-height: 1.6; }
+button { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }
+a { color: var(--color-ink); }
+
+/* --- controls: one primary (filled ink), one quiet (underlined link) */
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 var(--space-lg); border: var(--rule-hair) solid var(--color-ink);
+  border-radius: var(--radius-pill); background: var(--color-ink); color: var(--color-paper); text-decoration: none; font-size: var(--text-md); white-space: nowrap;
+  transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.btn:hover { background: var(--color-ink-2); }
+.btn:active { transform: scale(0.98); }
+.btn[aria-disabled="true"] { background: var(--color-paper-2); color: var(--color-muted); border-color: var(--color-rule); cursor: not-allowed; }
+.link { color: var(--color-ink); text-decoration: underline; text-decoration-color: var(--color-accent); text-underline-offset: 0.2em; text-decoration-thickness: 1px;
+  transition: color var(--dur-short) var(--ease-out); }
+.link:hover { color: var(--color-accent); }
+.link:active { color: var(--color-ink-2); }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; transition: none; }
+
+/* --- nav: wordmark, a working verse search, one action */
+.nav { display: flex; align-items: center; gap: var(--space-md); min-height: var(--nav-h); flex-wrap: wrap; padding-block: var(--space-sm); }
+.mark { display: flex; align-items: center; gap: var(--space-xs); font-family: var(--font-display); font-size: var(--text-lg); color: var(--color-ink); text-decoration: none; margin-right: auto; }
+.mark svg { width: 32px; height: 32px; fill: none; stroke: var(--color-accent); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.find { display: flex; align-items: center; gap: var(--space-xs); min-height: 44px; width: min(22rem, 100%); padding: 0 var(--space-md);
+  border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-pill); background: var(--color-card); transition: border-color var(--dur-short) var(--ease-out); }
+.find:hover { border-color: var(--color-ink-2); }
+.find:focus-within { border-color: var(--color-ink); }
+.find svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--color-muted); stroke-width: 1.5; stroke-linecap: round; }
+.find input { flex: 1; min-width: 0; border: 0; background: none; color: var(--color-ink); font: inherit; font-size: var(--text-sm); }
+.find input::placeholder { color: var(--color-muted); }
+.find input:focus-visible { outline: none; }
+.nav .btn { min-height: 44px; }
+
+/* --- hero (Stage): the head on five columns, the verse sheet on seven */
+.hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-3xl); align-items: center;
+  min-height: auto; padding-block: var(--space-xl) var(--space-2xl); }
+.hero h1, .hero .h1like { max-width: 12ch; font-size: clamp(2.6rem, 5.2vw, 4.6rem); line-height: 1.04; font-weight: var(--display-weight); letter-spacing: var(--tracking-display); color: var(--color-ink); }
+.hero .lead { margin-top: var(--space-lg); font-size: var(--text-lg); line-height: 1.5; max-width: 30ch; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md) var(--space-lg); margin-top: var(--space-xl); }
+
+/* The verse sheet: cotton stock lit from the top left, an inner hairline frame, the verse set as the app sets it. */
+.sheet { position: relative; padding: var(--space-2xl) var(--space-2xl) var(--space-xl); background: linear-gradient(160deg, var(--card-lit), var(--color-card) 55%, var(--card-shade));
+  box-shadow: var(--shadow-card), inset 1px 1px 0 var(--lit); border-radius: 2px; }
+.sheet::before { content: ""; position: absolute; top: 14px; right: 14px; bottom: 14px; left: 14px; border: var(--rule-hair) solid var(--color-card-edge); pointer-events: none; }
+.hero .sheet { min-height: 34rem; display: flex; flex-direction: column; justify-content: center; }
+.ref { color: var(--color-muted); font-size: var(--text-sm); margin-bottom: var(--space-md); }
+.sa { font-family: var(--font-display); font-weight: var(--serif-small); font-size: clamp(1.25rem, 2.2vw, 1.6rem); line-height: 1.75; color: var(--color-ink); }
+.tl { color: var(--color-muted); font-style: italic; font-size: var(--text-sm); line-height: 1.7; margin-top: var(--space-xs); }
+.en, .hi { margin-top: var(--space-md); padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); color: var(--color-ink-2); }
+.life { margin-top: var(--space-md); padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); color: var(--color-ink-2); }
+.ages { border: 0; padding: 0; margin: var(--space-xl) 0 0; display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.ages legend { margin-bottom: var(--space-sm); font-size: var(--text-sm); color: var(--color-ink-2); max-width: 34ch; }
+.ages input { position: absolute; opacity: 0; pointer-events: none; }
+.ages label { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-md); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-pill);
+  font-family: var(--font-display); color: var(--color-ink); cursor: pointer; transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out); }
+.ages label:hover { border-color: var(--color-ink-2); }
+.ages input:checked + label { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper); }
+.ages input:focus-visible + label { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.lang { display: block; color: var(--color-muted); font-size: var(--text-xs); margin-bottom: var(--space-2xs); }
+.sheet figcaption { margin-top: var(--space-lg); color: var(--color-muted); font-size: var(--text-xs); }
+
+/* --- the four stages a new reader goes through */
+.stages { list-style: none; padding: 0; margin: 0; border-top: var(--rule-head) solid var(--color-ink); }
+.stage { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-3xl); padding-block: var(--space-3xl); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.stage h2 { font-size: var(--text-3xl); max-width: 14ch; line-height: 1.1; color: var(--color-ink); font-weight: var(--display-weight); }
+.stage p { margin-top: var(--space-md); max-width: 46ch; }
+
+/* 1. the chapters, as a ruled index */
+.chapters { list-style: none; margin: 0; padding: 0; columns: 2; column-gap: var(--space-xl); }
+.chapters li { break-inside: avoid; border-top: var(--rule-hair) solid var(--color-rule); }
+.chapters a { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0 var(--space-sm); padding: var(--space-sm) 0; text-decoration: none; transition: color var(--dur-short) var(--ease-out); }
+.chapters a:hover .m { color: var(--color-accent); }
+.chapters .n { grid-row: span 2; font-family: var(--font-display); color: var(--color-muted); }
+.chapters .s { font-family: var(--font-display); color: var(--color-ink); }
+.chapters .m { font-size: var(--text-sm); color: var(--color-ink-2); line-height: 1.4; }
+
+/* 2. one verse, read five ways: radio-driven, so it works without script */
+.switch fieldset { display: flex; flex-wrap: wrap; gap: var(--space-xs); border: 0; padding: 0; margin: 0 0 var(--space-lg); }
+.switch legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.switch label { display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--space-md); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-pill);
+  font-size: var(--text-sm); cursor: pointer; transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out); }
+.switch label:hover { border-color: var(--color-ink-2); }
+.switch input { position: absolute; opacity: 0; pointer-events: none; }
+.switch input:checked + label { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper); }
+.switch input:focus-visible + label { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.panel { display: none; min-height: 13rem; }
+.panel[data-p="en"] { display: block; }
+.switch:has(input:checked:not(#w-en)) .panel[data-p="en"] { display: none; }
+.switch:has(#w-sa:checked) [data-p="sa"], .switch:has(#w-en:checked) [data-p="en"], .switch:has(#w-hi:checked) [data-p="hi"],
+.switch:has(#w-wm:checked) [data-p="wm"], .switch:has(#w-old:checked) [data-p="old"] { display: block; }
+.panel .big { font-family: var(--font-display); font-weight: var(--display-weight); font-size: var(--text-2xl); line-height: 1.35; color: var(--color-ink); }
+.panel .note { margin-top: var(--space-md); color: var(--color-muted); font-size: var(--text-sm); }
+.panel .wm { color: var(--color-ink-2); line-height: 1.8; }
+
+/* 3. a real search, built from the app's own results */
+.demo-field { display: flex; align-items: center; gap: var(--space-xs); min-height: 52px; padding: 0 var(--space-md); border: var(--rule-hair) solid var(--color-ink-2);
+  border-radius: var(--radius-pill); background: var(--color-card); color: var(--color-ink); }
+.demo-field svg { width: 18px; height: 18px; fill: none; stroke: var(--color-muted); stroke-width: 1.5; stroke-linecap: round; }
+.results { list-style: none; margin: var(--space-md) 0 0; padding: 0; border-top: var(--rule-head) solid var(--color-ink); }
+.results a { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: var(--space-sm); padding: var(--space-md) 0; border-bottom: var(--rule-hair) solid var(--color-rule);
+  text-decoration: none; color: var(--color-ink-2); font-size: var(--text-sm); transition: color var(--dur-short) var(--ease-out); }
+.results a:hover { color: var(--color-ink); }
+.results b { font-family: var(--font-display); font-weight: var(--serif-small); color: var(--color-ink); }
+
+/* 4. three ways to keep it */
+.ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xl); border-top: var(--rule-head) solid var(--color-ink); padding-top: var(--space-lg); }
+.ways h3 { font-size: var(--text-lg); color: var(--color-ink); font-weight: var(--serif-small); }
+.ways ol { margin: var(--space-sm) 0 0; padding-left: var(--space-lg); font-size: var(--text-sm); }
+.ways li + li { margin-top: var(--space-xs); }
+.install { margin-top: var(--space-xl); }
+
+/* --- close: the action again, beside chapter 1's opening sheet */
+.close { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-3xl); align-items: center; padding-block: var(--space-3xl) var(--space-4xl); }
+.close h2 { font-size: clamp(2rem, 3.6vw, 3.2rem); line-height: 1.1; max-width: 14ch; font-weight: var(--display-weight); color: var(--color-ink); }
+.close p { margin-top: var(--space-md); max-width: 34ch; }
+.close .sheet .sa { font-size: clamp(1.8rem, 3vw, 2.4rem); line-height: 1.3; }
+.close .sheet .title { font-family: var(--font-display); font-weight: var(--display-weight); font-size: var(--text-xl); color: var(--color-ink-2); margin-top: var(--space-xs); }
+
+/* --- How are you feeling today? */
+.moodsec { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-3xl); align-items: center; padding-block: var(--space-3xl); }
+.moodsec h2 { font-size: clamp(2.4rem, 4.6vw, 4rem); line-height: 1.04; max-width: 11ch; color: var(--color-ink); font-weight: var(--display-weight); letter-spacing: var(--tracking-display); }
+.moodsec > div > p { margin-top: var(--space-md); max-width: 40ch; }
+.kick.dark { color: #9a6b1c; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.feels { border: 0; padding: 0; margin: var(--space-xl) 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xs); max-width: 30rem; }
+.feels input { position: absolute; opacity: 0; pointer-events: none; }
+.feels label { display: grid; grid-template-columns: auto 1fr; column-gap: 0.5rem; align-items: center; min-height: 60px; padding: 0.5rem 0.75rem; border: var(--rule-hair) solid var(--color-rule);
+  border-radius: 14px; cursor: pointer; color: var(--color-ink); transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out); }
+.feels .e { grid-row: span 2; font-size: 1.4rem; }
+.feels b { font-weight: 600; font-size: var(--text-sm); }
+.feels small { color: var(--color-muted); font-size: var(--text-xs); }
+.feels label:hover { border-color: var(--color-ink-2); }
+.feels input:checked + label { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper); }
+.feels input:checked + label small { color: inherit; opacity: 0.75; }
+.feels input:focus-visible + label { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.mood-t { font-family: var(--font-display); font-size: var(--text-xl); color: var(--color-ink); }
+.mood-l { margin: var(--space-xs) 0 var(--space-lg); color: var(--color-ink-2); max-width: 46ch; }
+.mood-sheet .acts { margin-top: var(--space-lg); }
+.mood-sheet.swap > * { animation: feel-in 0.45s var(--ease-out) both; }
+@keyframes feel-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .mood-sheet.swap > * { animation: none; } }
+.btn.ghost-lt { background: transparent; border-color: #e2bf6a; color: #f3e9d9; }
+.btn.ghost-lt:hover { background: rgba(226, 191, 106, 0.14); }
+@media (max-width: 60rem) { .moodsec { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); padding-block: var(--space-2xl); } }
+@media (max-width: 40rem) { .feels { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* --- colophon */
+.colophon { border-top: var(--rule-head) solid var(--color-ink); padding-block: var(--space-xl) var(--space-2xl); display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--space-3xl); }
+.colophon p { font-size: var(--text-sm); max-width: 60ch; }
+.colophon p + p { margin-top: var(--space-sm); }
+.colophon .mark { font-size: var(--text-md); }
+
+@media (max-width: 60rem) {
+  .hero, .stage, .close, .colophon { grid-template-columns: minmax(0, 1fr); gap: var(--space-xl); }
+  .hero { min-height: auto; padding-block: var(--space-lg) var(--space-2xl); }
+  .hero .sheet { min-height: auto; }
+  .sheet { padding: var(--space-xl) var(--space-lg) var(--space-lg); }
+  .stage { padding-block: var(--space-2xl); }
+  .ways { grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); }
+}
+@media (max-width: 40rem) {
+  .find { order: 3; width: 100%; }
+  .nav .chapters-link { display: none; }
+  .chapters { columns: 1; }
+  .stage h2 { font-size: var(--text-2xl); }
+}
+/* --- The story: a dark stage where the book floats, opens and turns its pages as you scroll (tools/home3d/src.js) */
+.story { position: relative; color: #efe6d8; background: radial-gradient(110% 80% at 68% 42%, #3b2213 0%, #1b110a 46%, #0b0705 100%); }
+html.will3d .story { height: 520vh; }
+.stage3d { position: relative; min-height: 100vh; min-height: 100dvh; overflow: hidden; }
+html.will3d .stage3d { position: sticky; top: 0; height: 100vh; height: 100dvh; background: radial-gradient(110% 80% at 68% 42%, #3b2213 0%, #1b110a 46%, #0b0705 100%); }
+html.will3d .story { background: #120b07; }
+#book-canvas { display: none; position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.4s var(--ease-out); }
+html.will3d #book-canvas, html.still3d #book-canvas { display: block; }
+html.ready3d #book-canvas { opacity: 1; }
+.stage3d::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(130% 100% at 50% 50%, transparent 55%, rgba(5, 3, 2, 0.55)); }
+.topbar { position: relative; z-index: 3; display: flex; align-items: center; gap: var(--space-md); flex-wrap: wrap; padding: var(--space-md) clamp(20px, 5vw, 64px); }
+.topbar .mark { color: #f3e9d9; }
+.topbar .mark svg { stroke: #e2bf6a; }
+.topbar .find { background: rgba(255, 244, 228, 0.06); border-color: rgba(255, 238, 214, 0.18); }
+.topbar .find:hover, .topbar .find:focus-within { border-color: rgba(255, 238, 214, 0.5); }
+.topbar .find input { color: #f3e9d9; }
+.topbar .find input::placeholder, .topbar .find svg { color: #b9ab97; stroke: #b9ab97; }
+.topbar .link-lt { color: #efe6d8; }
+.btn.gold { background: #e2bf6a; border-color: #e2bf6a; color: #1a0f08; }
+.btn.gold:hover { background: #f0d48b; }
+.link-lt { color: #efe6d8; text-decoration: underline; text-decoration-color: #e2bf6a; text-underline-offset: 0.22em; text-decoration-thickness: 1px; transition: color var(--dur-short) var(--ease-out); }
+.link-lt:hover { color: #f0d48b; }
+.topbar .btn { min-height: 44px; }
+.steps { position: relative; z-index: 2; display: grid; padding: var(--space-xl) clamp(20px, 5vw, 64px) var(--space-3xl); max-width: 38rem; gap: var(--space-2xl); }
+html.will3d .steps { position: absolute; z-index: 2; left: clamp(20px, 6vw, 96px); top: 50%; transform: translateY(-46%); width: min(36rem, 40vw); padding: 0; gap: 0; }
+html.will3d .step { grid-area: 1 / 1; }
+html.will3d .step:not(:first-child) { opacity: 0; visibility: hidden; }
+.kick { font-size: var(--text-sm); letter-spacing: 0.14em; text-transform: uppercase; color: #e2bf6a; margin-bottom: var(--space-md); }
+.kick[lang="sa"] { letter-spacing: 0.04em; text-transform: none; font-family: var(--font-display); font-size: var(--text-lg); }
+.step h1 { font-size: clamp(2.8rem, 5.6vw, 5.2rem); line-height: 1.02; font-weight: var(--display-weight); letter-spacing: var(--tracking-display); color: #f7efe3; max-width: 11ch; }
+.step h2 { font-size: clamp(2rem, 3.6vw, 3.3rem); line-height: 1.08; font-weight: var(--display-weight); letter-spacing: var(--tracking-display); color: #f7efe3; max-width: 14ch; }
+.step p:not(.kick) { margin-top: var(--space-lg); font-size: var(--text-lg); line-height: 1.55; color: #cfc2ae; max-width: 34ch; }
+.step .acts { margin-top: var(--space-xl); }
+.rail { display: none; }
+html.will3d .rail { position: absolute; z-index: 2; right: clamp(20px, 3vw, 44px); top: 50%; transform: translateY(-50%); display: grid; justify-items: end; gap: var(--space-xs); font-size: var(--text-xs); color: #9d8f7c; }
+.rail b { font-family: var(--font-display); font-weight: var(--serif-small); font-size: var(--text-xl); color: #f3e9d9; }
+.rail i { display: block; width: 22px; height: 2px; background: rgba(239, 230, 216, 0.22); transition: background-color var(--dur-long) var(--ease-out), width var(--dur-long) var(--ease-out); }
+.rail i.on { background: #e2bf6a; width: 34px; }
+.cue { display: none; }
+html.will3d .cue { position: absolute; z-index: 2; left: 50%; bottom: var(--space-lg); transform: translateX(-50%); display: grid; justify-items: center; gap: var(--space-xs);
+  font-size: var(--text-xs); letter-spacing: 0.14em; text-transform: uppercase; color: #b9ab97; transition: opacity var(--dur-long) var(--ease-out); }
+.cue::after { content: ""; width: 1px; height: 38px; background: linear-gradient(#e2bf6a, transparent); animation: cue 2.2s var(--ease-in-out) infinite; transform-origin: top; }
+html.scrolled .cue { opacity: 0; }
+@keyframes cue { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); } 100% { transform: scaleY(1); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cue::after { animation: none; } }
+@media (max-width: 60rem) {
+  html.will3d .steps { left: 22px; right: 22px; top: auto; bottom: calc(var(--space-xl) + env(safe-area-inset-bottom)); transform: none; width: auto; }
+  html.will3d .stage3d::before { content: ""; position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 58%; pointer-events: none; background: linear-gradient(transparent, rgba(11, 7, 5, 0.92) 55%); }
+  .step h1 { font-size: clamp(2.3rem, 10vw, 3.2rem); }
+  .step h2 { font-size: clamp(1.7rem, 7.4vw, 2.3rem); }
+  .step p:not(.kick) { font-size: var(--text-md); margin-top: var(--space-sm); }
+  .step .acts { margin-top: var(--space-lg); }
+  html.will3d .rail, html.will3d .cue { display: none; }
+  .topbar .find { order: 3; width: 100%; }
+  .topbar .chapters-link { display: none; }
+}
+
+/* --- The dissolve: the dark stage melts into the paper page, and the page below has no hard lines */
+.dissolve { position: relative; height: clamp(480px, 120vh, 1300px); margin-top: -1px; pointer-events: none;
+  /* eased steps, so no stretch of the fade is brighter than the next; it ends on warm parchment, not on the paper */
+  background: linear-gradient(180deg, #120b07 0%, #160e09 8%, #1e130c 16%, #2a1b11 24%, #3a2718 32%, #4d3623 40%, #624731 48%, #785b42 56%,
+    #8e7055 64%, #a38669 72%, #b69b7e 80%, #c7ae93 88%, #d4bea5 95%, #d9c4ad 100%); }
+.dissolve::before { content: ""; position: absolute; inset: 0; background: radial-gradient(60% 50% at 50% 30%, rgba(226, 191, 106, 0.16), transparent 70%); }
+.dissolve::after { content: ""; position: absolute; left: 0; right: 0; bottom: -30vh; height: 60vh; background: radial-gradient(50% 50% at 50% 0%, rgba(226, 191, 106, 0.10), transparent 70%); }
+.after-story { position: relative; padding-top: 0; }
+/* the parchment keeps fading into the paper over the next screen and a half, with a little warm light, so the page never switches tone */
+.after-story::before { content: ""; position: absolute; z-index: -1; top: 0; left: calc(50% - 50vw); width: 100vw; height: 220vh; pointer-events: none;
+  background: radial-gradient(70% 40% at 50% 0%, rgba(226, 191, 106, 0.12), transparent 70%),
+    linear-gradient(180deg, #d9c4ad 0, #dfccb7 20vh, #e5d6c5 50vh, #ebe1d5 95vh, #efe8df 150vh, var(--color-paper) 220vh); }
+.stages { border-top: 0; }
+.stage { position: relative; border-bottom: 0; }
+.stage::before, .colophon::before { content: ""; position: absolute; top: 0; left: 8%; right: 8%; height: 1px; background: linear-gradient(90deg, transparent, var(--color-rule), transparent); }
+.colophon { position: relative; border-top: 0; }
+.results, .ways { border-top-width: var(--rule-hair); border-top-color: var(--color-rule); }
+html.reveal .rv { opacity: 0; transform: translateY(28px); filter: blur(6px); transition: opacity 1s var(--ease-out), transform 1s var(--ease-out), filter 1s var(--ease-out); }
+html.reveal .rv.in { opacity: 1; transform: none; filter: none; }
+</style>
+</head>
+<body>
+<section class="story" aria-label="The Bhagavad Gita, opened">
+<div class="stage3d">
+  <canvas id="book-canvas" aria-hidden="true"></canvas>
+  <header class="topbar">
+    <a class="mark" href="./" aria-label="Gita Scroll home"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9.5C12.2 7 7.6 6.8 4 7.8V20.3c3.6-1 8.2-.8 12 1.7 3.8-2.5 8.4-2.7 12-1.7V7.8c-3.6-1-8.2-.8-12 1.7zM16 9.5V22"/><path d="M7 11.4c2-.4 3.9-.2 6 .6M7 14.4c2-.4 3.9-.2 6 .6M19 12c2.1-.8 4-1 6-.6M19 15c2.1-.8 4-1 6-.6"/><path d="M9.5 23.5 22.5 29.5M22.5 23.5 9.5 29.5"/></svg>Gita Scroll</a>
+    <form class="find" action="app" role="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+      <input name="q" type="search" placeholder="Search: peace, शांति or 2.47" aria-label="Search the Gita" autocomplete="off">
+    </form>
+    <a class="link-lt chapters-link" href="bhagavad-gita/">All chapters</a>
+    <a class="btn gold start" href="app">Start reading</a>
+  </header>
+  <div class="steps">
+    <div class="step">
+      <p class="kick" lang="sa">श्रीमद्भगवद्गीता</p>
+      <h1>The Gita, one verse at a time.</h1>
+      <p>All 701 verses, one per screen, in Sanskrit with plain English and the meaning in your own language. Free, no sign-up, works offline.</p>
+      <div class="acts"><a class="btn gold start" href="app">Start reading</a><a class="btn ghost-lt" href="#mood">How are you feeling today?</a></div>
+    </div>
+    <div class="step">
+      <p class="kick">01 · Sanskrit</p>
+      <h2>As it was first sung, with plain English beside it.</h2>
+      <p>Every verse in Devanagari and transliteration, with a clear English meaning and the words explained one by one.</p>
+    </div>
+    <div class="step">
+      <p class="kick">02 · Your language</p>
+      <h2>Then the meaning, in your own language.</h2>
+      <p>Hindi, Bengali, Telugu, Marathi, Tamil, Gujarati, Kannada, Malayalam and Garhwali, all published and free to read.</p>
+    </div>
+    <div class="step">
+      <p class="kick">03 · How you feel</p>
+      <h2>Tell it how you feel. It answers with one verse.</h2>
+      <p>Anxious, sad, angry, confused, tired or lonely: pick a feeling, or say it in your own words, and the Gita answers with one verse for it. Then keep a daily streak.</p>
+      <div class="acts"><a class="btn gold" href="#mood">How are you feeling today?</a></div>
+    </div>
+  </div>
+  <div class="rail" aria-hidden="true"><b>01</b><span>/ 04</span><i class="on"></i><i></i><i></i><i></i></div>
+  <div class="cue" aria-hidden="true">Scroll to open the book</div>
+</div>
+</section>
+<div class="dissolve" aria-hidden="true"></div>
+
+<div class="container after-story">
+
+<main>
+<section class="moodsec" id="mood" aria-labelledby="mood-h">
+  <div>
+    <p class="kick dark">Start here</p>
+    <h2 id="mood-h">How are you feeling today?</h2>
+    <p>Pick a feeling. The Gita answers with one verse for it, not a list of fifty. In the app you can also say it in your own words, in English or Hindi.</p>
+    <fieldset class="feels">
+      <legend class="sr">Pick a feeling</legend>
+      <input type="radio" name="feel" id="f-anxious" value="anxious" checked><label for="f-anxious"><span class="e" aria-hidden="true">😟</span><b>Anxious</b><small lang="hi">चिंतित</small></label>
+      <input type="radio" name="feel" id="f-sad" value="sad"><label for="f-sad"><span class="e" aria-hidden="true">😔</span><b>Sad</b><small lang="hi">उदास</small></label>
+      <input type="radio" name="feel" id="f-angry" value="angry"><label for="f-angry"><span class="e" aria-hidden="true">😠</span><b>Angry</b><small lang="hi">गुस्सा</small></label>
+      <input type="radio" name="feel" id="f-confused" value="confused"><label for="f-confused"><span class="e" aria-hidden="true">😕</span><b>Confused</b><small lang="hi">उलझन</small></label>
+      <input type="radio" name="feel" id="f-low" value="low"><label for="f-low"><span class="e" aria-hidden="true">😩</span><b>Unmotivated</b><small lang="hi">आलस, थकान</small></label>
+      <input type="radio" name="feel" id="f-lonely" value="lonely"><label for="f-lonely"><span class="e" aria-hidden="true">🥺</span><b>Lonely</b><small lang="hi">अकेला</small></label>
+    </fieldset>
+  </div>
+  <figure class="sheet mood-sheet" aria-live="polite">
+    <div class="mood-t" id="feel-title">For when you feel anxious</div>
+    <p class="mood-l" id="feel-line">Worry pulls the mind into a future that has not come. This brings it back to what is in your hands today.</p>
+    <div class="ref" id="feel-ref">Bhagavad Gita 2.47</div>
+    <div class="en" id="feel-en"><span class="lang">English</span>You have a right to do your work, but not to its results. Do not work only for the results, and do not stop working either.</div>
+    <div class="hi" lang="hi" id="feel-hi"><span class="lang">हिन्दी</span>तुम्हारा अधिकार सिर्फ़ अपना काम करने पर है, उसके फल पर नहीं। सिर्फ़ फल के लिए काम मत करो, और काम करना भी मत छोड़ो।</div>
+    <div class="acts"><a class="btn" id="feel-go" href="app?mood=anxious">Get your verse in the app</a></div>
+    <figcaption>Each time you ask, the app gives one verse from a set picked for that feeling.</figcaption>
+  </figure>
+</section>
+
+<section class="hero">
+  <div>
+    <h2 class="h1like">One screen of the app.</h2>
+    <p class="lead">Sanskrit with plain English, and the meaning in Hindi, Bengali, Telugu, Marathi, Tamil, Gujarati, Kannada, Malayalam and more Indian languages. Every verse is free, no sign-up, works offline.</p>
+    <div class="acts">
+      <a class="btn start" href="app">Start reading</a>
+      <a class="link" href="#phone">Keep it on your phone</a>
+    </div>
+    <fieldset class="ages">
+      <legend>Who’s reading? Verses come with a real-life meaning for your stage of life.</legend>
+      <input type="radio" name="age" id="g-teen" value="teen"><label for="g-teen">13–19</label>
+      <input type="radio" name="age" id="g-twenties" value="twenties"><label for="g-twenties">20–29</label>
+      <input type="radio" name="age" id="g-adult" value="adult"><label for="g-adult">30–59</label>
+      <input type="radio" name="age" id="g-senior" value="senior"><label for="g-senior">60+</label>
+    </fieldset>
+  </div>
+  <figure class="sheet">
+    <div class="ref">Bhagavad Gita 2.47</div>
+    <div class="sa" lang="sa">कर्मण्येवाधिकारस्ते मा फलेषु कदाचन।<br>मा कर्मफलहेतुर्भूर्मा ते सङ्गोऽस्त्वकर्मणि</div>
+    <div class="tl">karmaṇy-evādhikāras te mā phaleṣhu kadāchana<br>mā karma-phala-hetur bhūr mā te saṅgo ’stvakarmaṇi</div>
+    <div class="en"><span class="lang">English</span>You have a right to do your work, but not to its results. Do not work only for the results, and do not stop working either.</div>
+    <div class="hi" lang="hi"><span class="lang">हिन्दी</span>तुम्हारा अधिकार सिर्फ़ अपना काम करने पर है, उसके फल पर नहीं। सिर्फ़ फल के लिए काम मत करो, और काम करना भी मत छोड़ो।</div>
+    <div class="life" lang="hi"><span class="lang">जीवन में <span id="demo-age">(30–59)</span></span><span id="demo-life">बच्चों को अच्छे संस्कार दो, पर यह ज़िद मत करो कि वे तुम्हारी सोच जैसे ही बनें। कर्तव्य निभाओ, फल पर कब्ज़ा मत करो। इससे मन हल्का रहता है।</span></div>
+    <figcaption>One screen of the app: one verse, with its meaning for everyday life.</figcaption>
+  </figure>
+</section>
+
+<ol class="stages">
+  <li class="stage">
+    <div>
+      <h2>1. Swipe up for the next verse.</h2>
+      <p>All 18 chapters, one verse per screen. It remembers where you stopped.</p>
+    </div>
+    <ol class="chapters" aria-label="The 18 chapters">
+      <li><a href="app#c1"><span class="n">1</span><span class="s">अर्जुनविषादयोग</span><span class="m">Arjuna’s Dilemma</span></a></li>
+      <li><a href="app#c2"><span class="n">2</span><span class="s">सांख्ययोग</span><span class="m">The Eternal Self</span></a></li>
+      <li><a href="app#c3"><span class="n">3</span><span class="s">कर्मयोग</span><span class="m">Selfless Action</span></a></li>
+      <li><a href="app#c4"><span class="n">4</span><span class="s">ज्ञानकर्मसंन्यासयोग</span><span class="m">Knowledge and Action</span></a></li>
+      <li><a href="app#c5"><span class="n">5</span><span class="s">कर्मसंन्यासयोग</span><span class="m">Letting Go</span></a></li>
+      <li><a href="app#c6"><span class="n">6</span><span class="s">ध्यानयोग</span><span class="m">Meditation</span></a></li>
+      <li><a href="app#c7"><span class="n">7</span><span class="s">ज्ञानविज्ञानयोग</span><span class="m">Knowledge and Wisdom</span></a></li>
+      <li><a href="app#c8"><span class="n">8</span><span class="s">अक्षरब्रह्मयोग</span><span class="m">The Eternal</span></a></li>
+      <li><a href="app#c9"><span class="n">9</span><span class="s">राजविद्याराजगुह्ययोग</span><span class="m">The King of Sciences</span></a></li>
+      <li><a href="app#c10"><span class="n">10</span><span class="s">विभूतियोग</span><span class="m">God’s Glories</span></a></li>
+      <li><a href="app#c11"><span class="n">11</span><span class="s">विश्वरूपदर्शनयोग</span><span class="m">The Cosmic Form</span></a></li>
+      <li><a href="app#c12"><span class="n">12</span><span class="s">भक्तियोग</span><span class="m">The Yoga of Devotion</span></a></li>
+      <li><a href="app#c13"><span class="n">13</span><span class="s">क्षेत्र-क्षेत्रज्ञविभागयोग</span><span class="m">The Field and the Knower</span></a></li>
+      <li><a href="app#c14"><span class="n">14</span><span class="s">गुणत्रयविभागयोग</span><span class="m">The Three Qualities</span></a></li>
+      <li><a href="app#c15"><span class="n">15</span><span class="s">पुरुषोत्तमयोग</span><span class="m">The Supreme Person</span></a></li>
+      <li><a href="app#c16"><span class="n">16</span><span class="s">दैवासुरसम्पद्विभागयोग</span><span class="m">Divine and Demonic Natures</span></a></li>
+      <li><a href="app#c17"><span class="n">17</span><span class="s">श्रद्धात्रयविभागयोग</span><span class="m">Three Kinds of Faith</span></a></li>
+      <li><a href="app#c18"><span class="n">18</span><span class="s">मोक्षसंन्यासयोग</span><span class="m">Freedom through Surrender</span></a></li>
+    </ol>
+  </li>
+
+  <li class="stage">
+    <div>
+      <h2>2. Read it your way.</h2>
+      <p>Show or hide each language under Reading. Try it on verse 6.5.</p>
+      <p id="langs-line">The translation line also comes in Bengali, Telugu, Marathi, Tamil, Gujarati, Kannada, Malayalam and Garhwali, all published and free to read.</p>
+    </div>
+    <div class="switch">
+      <fieldset>
+        <legend>Read verse 6.5 as</legend>
+        <input type="radio" name="way" id="w-en" checked><label for="w-en">Plain English</label>
+        <input type="radio" name="way" id="w-hi"><label for="w-hi">सरल हिंदी</label>
+        <input type="radio" name="way" id="w-sa"><label for="w-sa">Sanskrit</label>
+        <input type="radio" name="way" id="w-wm"><label for="w-wm">Word by word</label>
+        <input type="radio" name="way" id="w-old"><label for="w-old">Older wording</label>
+      </fieldset>
+      <div class="panel" data-p="en"><p class="big">Lift yourself up by your own effort. Do not let yourself fall. You alone can be your own friend, and you alone can be your own enemy.</p></div>
+      <div class="panel" data-p="hi" lang="hi"><p class="big">अपनी कोशिश से खुद को ऊपर उठाओ। खुद को नीचे मत गिरने दो। तुम खुद ही अपने दोस्त हो, और तुम खुद ही अपने दुश्मन हो।</p></div>
+      <div class="panel" data-p="sa"><p class="big" lang="sa">उद्धरेदात्मनाऽऽत्मानं नात्मानमवसादयेत्।<br>आत्मैव ह्यात्मनो बन्धुरात्मैव रिपुरात्मनः</p></div>
+      <div class="panel" data-p="wm"><p class="wm">uddharet, lift up; ātmanā, by the mind; ātmānam, the self; avasādayet, let fall; bandhuḥ, friend; ripuḥ, enemy</p></div>
+      <div class="panel" data-p="old"><p class="big">One should raise oneself by one’s own self alone; let not one lower oneself; for the self alone is one’s own friend, and the self alone is one’s own enemy.</p><p class="note">The older translation the plain English follows.</p></div>
+    </div>
+  </li>
+
+  <li class="stage">
+    <div>
+      <h2>3. Search, save, share.</h2>
+      <p>Find any word or verse number. Tap the heart to keep a verse.</p>
+    </div>
+    <div>
+      <div class="demo-field" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>peace</div>
+      <ul class="results" aria-label="Verses that mention peace">
+        <li><a href="app#v2-64"><b>2.64</b>…a self-controlled person lives among things with the senses in check, free from liking and disliking, and finds peace.</a></li>
+        <li><a href="app#v2-65"><b>2.65</b>In that peace, all sorrows end. The mind of a peaceful person quickly becomes steady.</a></li>
+      </ul>
+    </div>
+  </li>
+
+  <li class="stage" id="phone">
+    <div>
+      <h2>4. Keep it on your phone.</h2>
+      <p>Add it to your home screen once. It opens like an app, even offline.</p>
+      <div class="install"><button class="btn" id="install" hidden>Install Gita Scroll</button></div>
+    </div>
+    <div class="ways">
+      <div><h3>Android</h3><ol><li>Open in Chrome.</li><li>Tap the menu.</li><li>Tap Install app.</li></ol></div>
+      <div><h3>iPhone</h3><ol><li>Open in Safari.</li><li>Tap Share.</li><li>Tap Add to Home Screen.</li></ol></div>
+      <div><h3>Computer</h3><ol><li>Open in Chrome or Edge.</li><li>Click the install icon.</li></ol></div>
+    </div>
+  </li>
+</ol>
+
+<section class="close">
+  <div>
+    <h2>Begin where Arjuna begins.</h2>
+    <p>Chapter 1 opens on a battlefield, with a warrior who cannot fight.</p>
+    <div class="acts">
+      <a class="btn" href="app#c1">Start at chapter 1</a>
+      <a class="link" href="app#v2-47">Or open 2.47</a>
+    </div>
+  </div>
+  <figure class="sheet">
+    <div class="ref">Chapter 1, 47 verses</div>
+    <div class="sa" lang="sa">अर्जुनविषादयोग</div>
+    <div class="title">Arjuna Visada Yoga, Arjuna’s Dilemma</div>
+    <div class="en">Two armies stand ready, and Arjuna’s courage breaks.</div>
+  </figure>
+</section>
+</main>
+
+<footer class="colophon">
+  <a class="mark" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9.5C12.2 7 7.6 6.8 4 7.8V20.3c3.6-1 8.2-.8 12 1.7 3.8-2.5 8.4-2.7 12-1.7V7.8c-3.6-1-8.2-.8-12 1.7zM16 9.5V22"/><path d="M7 11.4c2-.4 3.9-.2 6 .6M7 14.4c2-.4 3.9-.2 6 .6M19 12c2.1-.8 4-1 6-.6M19 15c2.1-.8 4-1 6-.6"/><path d="M9.5 23.5 22.5 29.5M22.5 23.5 9.5 29.5"/></svg>Gita Scroll</a>
+  <div>
+    <p>Browse the <a class="link" href="bhagavad-gita/">Bhagavad Gita by chapter and verse</a>: all 18 chapters and 701 verses, each with its own page.</p>
+    <p>Every verse is free, with no ads and no sign-up. Sanskrit and word meanings from the public-domain gita/gita project; plain English based on Swami Sivananda; simple Hindi written for Gita Scroll.</p>
+    <p>If it helps you, <a class="link" href="https://buymeacoffee.com/PrateekP" rel="noopener" target="_blank">buy me a coffee</a>, pay by <a class="link" href="upi://pay?pa=pprateek936%40oksbi&amp;pn=Prateek%20Patel&amp;cu=INR&amp;tn=Gita%20Scroll">UPI</a>, or <button class="link" id="share" type="button">share it</button>.</p>
+  </div>
+</footer>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+// Returning readers pick up where they left off.
+if (localStorage.last) document.querySelectorAll('.start').forEach(a => a.textContent = 'Continue reading');
+// Arrived from a shared verse or search link: Start reading opens that verse or search.
+if (location.search || location.hash) document.querySelectorAll('.start').forEach(a => a.href = 'app' + location.search + location.hash);
+
+// A one-tap install where the browser offers it; the steps beside it cover everyone else.
+let prompt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; $('#install').hidden = false; });
+$('#install').onclick = async () => { if (!prompt) return; prompt.prompt(); await prompt.userChoice; prompt = null; $('#install').hidden = true; };
+
+$('#share').onclick = async () => {
+  const text = 'Read the Bhagavad Gita one verse at a time, in Sanskrit with simple Hindi and English. Free, no sign-up.', url = location.origin + '/';
+  if (navigator.share) return navigator.share({title: 'Gita Scroll', text, url}).catch(() => {});
+  try { await navigator.clipboard.writeText(text + ' ' + url); $('#share').textContent = 'link copied'; } catch (err) {}
+};
+// The mood sample: one verse per feeling, the same verses the app starts each feeling with.
+const FEELS = {"anxious": {"title": "For when you feel anxious", "line": "Worry pulls the mind into a future that has not come. This brings it back to what is in your hands today.", "ref": "2.47", "en": "You have a right to do your work, but not to its results. Do not work only for the results, and do not stop working either.", "hi": "तुम्हारा अधिकार सिर्फ़ अपना काम करने पर है, उसके फल पर नहीं। सिर्फ़ फल के लिए काम मत करो, और काम करना भी मत छोड़ो।"}, "sad": {"title": "For when you feel sad", "line": "Krishna’s first words to a grieving Arjuna: what hurts now will pass.", "ref": "2.14", "en": "Arjuna, cold and heat, pleasure and pain come when the senses meet the world. They come and go and do not last. Learn to bear them patiently.", "hi": "अर्जुन, सर्दी-गर्मी, सुख-दुख तब आते हैं जब इंद्रियाँ दुनिया से मिलती हैं। ये आते-जाते रहते हैं और टिकते नहीं। इन्हें धीरज से सहना सीखो।"}, "angry": {"title": "For when you feel angry", "line": "The Gita traces anger back to its root, so you can see it coming and let it go.", "ref": "2.62", "en": "When a person keeps thinking about things, they become attached to them. Attachment leads to desire, and desire leads to anger.", "hi": "जब इंसान बार-बार किसी चीज़ के बारे में सोचता है, तो उससे लगाव हो जाता है। लगाव से इच्छा पैदा होती है, और इच्छा पूरी न होने पर गुस्सा आता है।"}, "confused": {"title": "For when you cannot decide", "line": "The whole Gita begins with a man who did not know what to do. Here is what he was told.", "ref": "2.41", "en": "On this path, the mind is set on one clear goal, Arjuna. But the thoughts of an undecided person go in many directions and never end.", "hi": "इस रास्ते पर मन एक साफ़ लक्ष्य पर टिका रहता है, अर्जुन। पर जो निश्चय नहीं कर पाता, उसके विचार कई दिशाओं में भटकते हैं और कभी खत्म नहीं होते।"}, "low": {"title": "For when you have no energy", "line": "Small, steady action is better than waiting to feel ready.", "ref": "6.5", "en": "Lift yourself up by your own effort. Do not let yourself fall. You alone can be your own friend, and you alone can be your own enemy.", "hi": "अपनी कोशिश से खुद को ऊपर उठाओ। खुद को नीचे मत गिरने दो। तुम खुद ही अपने दोस्त हो, और तुम खुद ही अपने दुश्मन हो।"}, "lonely": {"title": "For when you feel alone", "line": "You are never outside of God’s sight. The Gita says it plainly.", "ref": "9.29", "en": "I am the same to all beings. I hate no one and I favour no one. But those who worship Me with love are in Me, and I am in them.", "hi": "मैं सब प्राणियों के लिए एक जैसा हूँ। मुझे न कोई अप्रिय है, न कोई खास प्रिय। पर जो प्रेम से मेरी पूजा करते हैं, वे मुझमें हैं, और मैं उनमें हूँ।"}};
+document.querySelectorAll('[name=feel]').forEach(i => i.onchange = () => {
+  const f = FEELS[i.value];
+  $('#feel-title').textContent = f.title; $('#feel-line').textContent = f.line; $('#feel-ref').textContent = 'Bhagavad Gita ' + f.ref;
+  $('#feel-en').lastChild.textContent = f.en; $('#feel-hi').lastChild.textContent = f.hi; $('#feel-go').href = 'app?mood=' + i.value;
+  const card = $('.mood-sheet'); card.classList.remove('swap'); void card.offsetWidth; card.classList.add('swap');
+});
+// The age asked here is the one the reader uses for its real-life meanings; the sample sheet shows 2.47 for that age.
+const LIFE_247 = {"teen": "पढ़ाई तुम्हारे हाथ में है, रिज़ल्ट नहीं। रोज़ ईमानदारी से पढ़ो, फिर नंबर की चिंता छोड़ दो। डर में पढ़ने से अच्छा है मन लगाकर पढ़ना।", "twenties": "नौकरी में पूरी मेहनत करो, पर हर दिन तारीफ़ या प्रमोशन का इंतज़ार मत करो। जो तुम्हारे हाथ में है, बस उसे अच्छे से करो। नतीजे आगे-पीछे आ ही जाते हैं।", "adult": "बच्चों को अच्छे संस्कार दो, पर यह ज़िद मत करो कि वे तुम्हारी सोच जैसे ही बनें। कर्तव्य निभाओ, फल पर कब्ज़ा मत करो। इससे मन हल्का रहता है।", "senior": "जीवन भर काम किया, अब फल की चिंता छोड़ने का समय है। जो कर सकते हो, करो, जैसे पोते-पोतियों को समय देना या सेवा करना। बदले में कुछ मत चाहो।"};
+const AGE_LABEL = {teen: '13–19', twenties: '20–29', adult: '30–59', senior: '60+'};
+function showAge(g) { $('#demo-life').textContent = LIFE_247[g]; $('#demo-age').textContent = '(' + AGE_LABEL[g] + ')'; }
+document.querySelectorAll('[name=age]').forEach(i => i.onchange = () => { localStorage.age = i.value; localStorage.ageAsked = '1'; showAge(i.value); });
+if (LIFE_247[localStorage.age]) { $('#g-' + localStorage.age).checked = true; showAge(localStorage.age); }
+// Keep the language line true as languages go live (data/tr/index.json lists the live ones).
+const NAMES = {mr: 'Marathi', bn: 'Bengali', ta: 'Tamil', te: 'Telugu', or: 'Odia', gu: 'Gujarati', kn: 'Kannada', ml: 'Malayalam', pa: 'Punjabi', bho: 'Bhojpuri', gbm: 'Garhwali'};
+const and = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a.join('');
+fetch('data/tr/index.json').then(r => r.json()).then(list => {
+  const on = Object.keys(NAMES).filter(c => list.includes(c)).map(c => NAMES[c]);
+  if (on.length) $('#langs-line').textContent = `The translation line also comes in ${and(on)}, all published and free to read.`;
+}).catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+// The floating book loads after first paint, so the words never wait for it.
+const root = document.documentElement;
+if (root.classList.contains('will3d') || root.classList.contains('still3d'))
+  addEventListener('load', () => (window.requestIdleCallback || setTimeout)(() => import('./home3d.js').catch(() => root.classList.remove('will3d', 'still3d')), {timeout: 1500}));
+// Sections drift in softly as they reach the screen.
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches && 'IntersectionObserver' in window) {
+  const els = document.querySelectorAll('.after-story .hero > *, .after-story .stage, .after-story .close, .after-story .colophon');
+  const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); seen.unobserve(e.target); } }), {rootMargin: '0px 0px -12% 0px'});
+  els.forEach(el => { el.classList.add('rv'); seen.observe(el); });
+  root.classList.add('reveal');
+}
+addEventListener('scroll', () => root.classList.toggle('scrolled', scrollY > 40), {passive: true});
+</script>
+</body>
+</html>

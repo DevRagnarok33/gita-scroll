@@ -1,0 +1,1405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gita Scroll</title>
+<script>
+  // First-time visitors who land on the reader (a shared /app link) see the landing page first; it sends them back here.
+  try { if (!localStorage.seenLanding && !localStorage.last && !matchMedia('(display-mode: standalone)').matches && !navigator.standalone)
+    location.replace('./' + location.search + location.hash); } catch (e) {}
+</script>
+<meta name="description" content="All 700 verses of the Bhagavad Gita, one per screen: Sanskrit with Hindi and English meaning. Free, no sign-up.">
+<meta name="theme-color" content="#f1ece6">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Gita Scroll">
+<meta property="og:title" content="Gita Scroll — Bhagavad Gita, one verse at a time">
+<meta property="og:description" content="All 700 verses in Sanskrit with Hindi and English meaning. Free, no sign-up, works offline.">
+<meta property="og:url" content="https://gita-scroll-f06.pages.dev/">
+<meta property="og:image" content="https://gita-scroll-f06.pages.dev/og.png?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script>
+  // Older browsers (some phone-maker browsers, iPhones before iOS 15.4) have no <dialog>: give sheets open/close.
+  if (!window.HTMLDialogElement || !HTMLDialogElement.prototype.showModal) {
+    var add = function (d) { d.showModal = d.show = function () { d.setAttribute('open', ''); }; d.close = function () { d.removeAttribute('open'); d.dispatchEvent(new Event('close')); }; };
+    document.addEventListener('DOMContentLoaded', function () { [].forEach.call(document.querySelectorAll('dialog'), add); });
+    Object.defineProperty(Element.prototype, 'open', { get: function () { return this.hasAttribute('open'); }, configurable: true });
+  }
+</script>
+<link rel="preload" href="/fonts/Sentient-400-e5b6d8.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/Sentient-300-e9cae4.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/HankenGrotesk-latin-b53c9b.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+/* Hallmark · shape: app screen · genre: editorial · theme: Atelier (deal 3/3, seed calm-peaceful-scripture-reader-f6b1·5c51df44·2026-12-05·r0) · redesign: restyle
+ * nav: kept (top bar: title, chapter, saved, support, reading settings) · signature: the verse sheet, one verse to a screen on limewash paper · states: loading, empty (saved), full
+ * axes: light/roman-serif/cool · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V4 · weakest: H, the English and Hindi meanings competed with the verse; set the Sanskrit in serif at the largest size and both meanings a step down on one hairline */
+@import url("./tokens.css");
+@import url("./base.css");
+
+/* Devanagari has no glyphs in Sentient or Hanken: each family falls through to its Noto match per glyph. */
+:root {
+  --font-display: "Sentient", "Noto Serif Devanagari", Georgia, serif;
+  --font-body: "Hanken Grotesk", "Noto Sans Devanagari", "Nirmala UI", system-ui, sans-serif;
+  --color-scrim: rgba(28, 17, 10, 0.32);
+  --color-coffee: #794722; /* the support button is brown so readers notice it */
+  /* Buy Me a Coffee's own button: their yellow, ink and Cookie script (from the embed code you supplied) */
+  --color-bmc: #ffdd00; --color-bmc-ink: #14110d; --color-bmc-cup: #fdfcf8; --font-bmc: "Cookie", cursive;
+  --color-qr: #fffdf9; /* near-white quiet zone: QR scanners need high contrast, not pure white */
+  --text-verse: clamp(1.25rem, 5vw, 1.55rem);
+  --measure: 34rem;
+  --tabs-h: 56px;
+  --font-tr: var(--font-body);
+}
+
+body { color: var(--color-ink-2); line-height: 1.6; }
+button { background: none; border: 0; padding: 0; color: inherit; cursor: pointer; }  /* each control below sets its own edge */
+
+header { position: fixed; top: 0; right: 0; bottom: auto; left: 0; z-index: var(--z-sticky-nav); display: flex; align-items: center; gap: var(--space-xs);
+  padding: calc(env(safe-area-inset-top) + var(--space-sm)) var(--space-md) var(--space-sm);
+  background: linear-gradient(var(--color-paper) 72%, transparent); }
+header h1 { flex: none; margin-right: auto; display: flex; align-items: center; gap: var(--space-2xs); font-size: var(--text-md); font-weight: var(--serif-small); color: var(--color-ink); white-space: nowrap; letter-spacing: 0; }
+
+/* One control recipe: a hairline in ink, 3px corners; hover fills ink. */
+.pill, .actions button, .give {
+  min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-xs);
+  padding: 0 var(--space-sm); border: var(--rule-hair) solid var(--color-ink-2); border-radius: var(--radius-pill);
+  background: transparent; color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-sm); cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.pill { min-width: 40px; padding: 0 var(--space-xs); }
+/* The chapter picker shows "Ch 2"; the real <select> lies invisibly on top, so a tap opens the full list of names. */
+html[data-tr="bn"] { --font-tr: "Noto Sans Bengali", var(--font-body); }
+html[data-tr="ta"] { --font-tr: "Noto Sans Tamil", var(--font-body); }
+html[data-tr="te"] { --font-tr: "Noto Sans Telugu", var(--font-body); }
+html[data-tr="or"] { --font-tr: "Noto Sans Oriya", var(--font-body); }
+html[data-tr="gu"] { --font-tr: "Noto Sans Gujarati", var(--font-body); }
+html[data-tr="kn"] { --font-tr: "Noto Sans Kannada", var(--font-body); }
+html[data-tr="ml"] { --font-tr: "Noto Sans Malayalam", var(--font-body); }
+html[data-tr="pa"] { --font-tr: "Noto Sans Gurmukhi", var(--font-body); }
+.verse .hi, #lang-label { font-family: var(--font-tr); }
+/* chapter descriptions: languages without one show only the English (render leaves the line out) */
+/* The name stays beside the logo on every screen; on the narrowest phones the header tightens instead. */
+@media (max-width: 26rem) { header h1 { font-size: var(--text-sm); } header h1 .mascot { width: 24px; height: 24px; } }
+.chap { position: relative; min-width: 4rem; padding-inline: var(--space-sm); white-space: nowrap; }
+@media (max-width: 22.5rem) { header { gap: var(--space-2xs); padding-inline: var(--space-sm); } .chap { padding-inline: var(--space-xs); } header .pill { min-width: 36px; } }
+.chap svg { width: 12px; height: 12px; }
+/* Real life: a fold under the translation, closed until tapped. */
+.life { margin-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
+.life summary { display: flex; align-items: baseline; gap: var(--space-xs); min-height: 44px; padding-top: var(--space-sm); cursor: pointer; list-style: none; color: var(--color-ink); }
+.life summary::-webkit-details-marker { display: none; }
+.life summary b { font-family: var(--font-display); font-weight: var(--serif-small); font-size: var(--text-md); }
+.life summary small { color: var(--color-muted); font-size: var(--text-xs); }
+.life summary::after { content: "+"; margin-left: auto; font-family: var(--font-display); font-size: var(--text-lg); color: var(--color-accent); line-height: 1; transition: transform var(--dur-short) var(--ease-out); }
+.life[open] summary::after { transform: rotate(45deg); }
+.life summary:hover b { color: var(--color-accent); }
+.life p { padding-bottom: var(--space-xs); color: var(--color-ink-2); }
+body.no-life .life { display: none; }
+.ll { display: inline-flex; margin-bottom: var(--space-sm); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-pill); overflow: hidden; }
+.ll button { min-height: 32px; padding: 0 var(--space-sm); font-size: var(--text-xs); color: var(--color-ink-2); transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out); }
+body:not(.life-en) .ll [data-ll="hi"], body.life-en .ll [data-ll="en"] { background: var(--color-ink); color: var(--color-paper); }
+body:not(.life-en) .life p[lang="en"], body.life-en .life p[lang="hi"] { display: none; }
+.life summary small::before { content: ""; }
+.life.locked summary small::after { content: " · ₹101 to unlock"; color: var(--color-accent); }
+.lock p { color: var(--color-ink-2); font-size: var(--text-sm); }
+.lock .give { margin-top: var(--space-sm); }
+#unlock .confirm { margin-top: var(--space-lg); padding-top: var(--space-md); border-top: var(--rule-head) solid var(--color-ink); }
+#unlock .confirm .row2 { display: flex; gap: var(--space-xs); margin-top: var(--space-sm); }
+#unlock .confirm .give { margin-top: 0; }
+#unlock:not(.phone) #unlock-pay { display: none; }
+.index.ages button { grid-template-columns: 3.5rem minmax(0, 1fr); }
+.index.ages .n { white-space: nowrap; }
+.index.ages .m { grid-column: 2; }
+.skip { display: block; margin: var(--space-lg) auto 0; min-height: 44px; color: var(--color-muted); }
+/* Chapter index and language list: ruled rows on the card, like the contents page of a book. */
+.index { list-style: none; margin: 0; padding: 0; border-top: var(--rule-head) solid var(--color-ink); }
+.index button { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr) auto; align-items: baseline; gap: 0 var(--space-sm); width: 100%; min-height: 52px;
+  padding: var(--space-sm) 0; border-bottom: var(--rule-hair) solid var(--color-rule); text-align: left; transition: color var(--dur-short) var(--ease-out); }
+.index .n { font-family: var(--font-display); color: var(--color-muted); }
+.index .s { font-family: var(--font-display); font-weight: var(--serif-small); font-size: var(--text-lg); color: var(--color-ink); line-height: 1.3; }
+.index .m { grid-column: 2; font-size: var(--text-sm); color: var(--color-ink-2); line-height: 1.4; }
+.index .k { grid-row: 1; grid-column: 3; color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; }
+.index button:hover .s { color: var(--color-accent); }
+.index [aria-current="true"] .s, .index [aria-current="true"] .n { color: var(--color-accent); }
+.index [aria-current="true"] .k { color: var(--color-accent); }
+.index button:disabled { cursor: default; }
+.index button:disabled .s { color: var(--color-muted); }
+.index button:disabled:hover .s { color: var(--color-muted); }
+.index.langs button { grid-template-columns: minmax(0, 1fr) auto; }
+.index.langs .s { font-family: var(--font-body); }
+.index.langs .m { grid-column: 1; }
+.index.langs .k { grid-column: 2; }
+.sub { margin: var(--space-xl) 0 var(--space-xs); font-size: var(--text-sm); font-weight: var(--serif-small); color: var(--color-ink); }
+.sub + .small { margin-bottom: var(--space-sm); }
+.pill:hover, .actions button:hover, .give:hover { background: var(--color-ink); color: var(--color-paper); border-color: var(--color-ink); }
+.pill:active, .actions button:active, .give:active, .close:active { transform: scale(0.97); }
+.pill:disabled, .actions button:disabled, .give[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; transition: none; }
+.pill svg, .actions svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+[aria-pressed="true"] { color: var(--color-accent); border-color: var(--color-accent); }
+.mascot { width: 28px; height: 28px; flex: none; fill: none; stroke: var(--color-accent); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+/* Bottom tab bar on every screen size: the reading tools sit where a thumb reaches. */
+.tabs { position: fixed; top: auto; right: 0; bottom: 0; left: 0; z-index: var(--z-sticky-nav); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  max-width: 40rem; margin-inline: auto; background: var(--color-paper); border-top: var(--rule-hair) solid var(--color-rule); padding-bottom: env(safe-area-inset-bottom); }
+.tabs button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-3xs); min-height: var(--tabs-h);
+  color: var(--color-ink-2); font-size: var(--text-xs); transition: color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.tabs button:hover { color: var(--color-ink); }
+.tabs button:active { transform: scale(0.96); }
+.tabs button:disabled { color: var(--color-muted); background: var(--color-paper-2); cursor: not-allowed; }
+.tabs button > svg, .tabs .aa, .tabs .cup { height: 26px; }
+.tabs svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.tabs .aa { font-family: var(--font-display); font-size: var(--text-lg); line-height: 26px; }
+/* The support tab carries a filled coffee tile so it is noticed without ever popping up. */
+.tabs .cup { display: grid; place-items: center; width: 34px; height: 26px; border-radius: var(--radius-pill); background: var(--color-coffee); color: var(--color-paper); }
+.tabs .cup svg { width: 18px; height: 18px; stroke-width: 1.7; }
+[aria-pressed="true"] svg path { fill: currentColor; }
+
+#feed { height: 100vh; height: 100dvh; overflow-y: scroll; scroll-snap-type: y mandatory; }
+.verse { min-height: 100vh; min-height: 100dvh; /* long verses grow and scroll instead of being cut off */ scroll-snap-align: start; scroll-snap-stop: always;
+  display: flex; flex-direction: column; justify-content: center; max-width: var(--measure); margin: auto;
+  padding: var(--space-3xl) var(--space-lg) calc(env(safe-area-inset-bottom) + var(--tabs-h) + var(--space-xl)); }
+.ref { color: var(--color-muted); font-size: var(--text-sm); margin-bottom: var(--space-lg); }
+.sa { font-family: var(--font-display); font-weight: var(--serif-small); font-size: var(--text-verse); line-height: 1.75; color: var(--color-ink); white-space: pre-line; }
+.tl { color: var(--color-muted); font-style: italic; font-size: var(--text-sm); line-height: 1.7; white-space: pre-line; margin-top: var(--space-sm); }
+.en, .hi { margin-top: var(--space-lg); padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-md); }
+.verse .en + .hi { margin-top: var(--space-md); }
+.lang { display: block; color: var(--color-muted); font-size: var(--text-xs); margin-bottom: var(--space-2xs); }
+body.no-en .en, body.no-hi .hi, body.no-tl .tl { display: none; }
+.actions { display: flex; gap: var(--space-xs); margin-top: var(--space-xl); } /* in flow, under the text, so nothing overlays it */
+
+.chap-intro .ref { margin-bottom: var(--space-md); }
+.chap-intro .sa { font-size: var(--text-3xl); line-height: 1.3; }
+.chap-intro .tl { font-family: var(--font-display); font-style: normal; font-weight: var(--display-weight); font-size: var(--text-xl); line-height: 1.25; color: var(--color-ink-2); margin-top: var(--space-xs); }
+.chap-intro p { color: var(--color-ink-2); }
+.chap-intro p.en::first-letter { float: left; font: var(--serif-small) 3.1em/0.8 var(--font-display); padding: 0.08em 0.1em 0 0; color: var(--color-accent); }
+
+dialog { margin: auto auto 0; width: 100%; max-width: 40rem; max-height: 85vh; max-height: 85dvh; border: 0; border-top: var(--rule-head) solid var(--color-ink);
+  border-radius: 0; background: var(--color-card); color: var(--color-ink-2); box-shadow: var(--shadow-card);
+  padding: var(--space-xl) var(--space-lg) calc(env(safe-area-inset-bottom) + var(--space-xl)); }
+dialog:not([open]) { display: none; }
+dialog[open] { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-modal); overflow-y: auto; }
+dialog::backdrop { background: var(--color-scrim); }
+dialog h2 { font-size: var(--text-xl); color: var(--color-ink); margin-bottom: var(--space-md); }
+.close { position: absolute; right: var(--space-sm); top: var(--space-sm); min-width: 44px; min-height: 44px; font-size: var(--text-xl);
+  color: var(--color-muted); transition: color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.close:hover { color: var(--color-ink); }
+.wm { color: var(--color-ink-2); line-height: 1.7; }
+.small { color: var(--color-muted); font-size: var(--text-sm); }
+label.row { display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-bottom: var(--rule-hair) solid var(--color-rule); color: var(--color-ink); }
+label.row:first-of-type { border-top: var(--rule-head) solid var(--color-ink); }
+label.row input { width: 20px; height: 20px; accent-color: var(--color-accent); }
+#saved-list button, #results button { display: block; width: 100%; min-height: 48px; text-align: left; border-bottom: var(--rule-hair) solid var(--color-rule); color: var(--color-ink);
+  font-family: var(--font-display); font-weight: var(--serif-small); font-size: var(--text-lg); transition: color var(--dur-short) var(--ease-out); }
+#saved-list button:first-child, #results button:first-child { border-top: var(--rule-head) solid var(--color-ink); }
+#saved-list button:hover, #results button:hover { color: var(--color-accent); }
+.give { display: flex; width: 100%; min-height: 52px; margin-top: var(--space-md); text-decoration: none; }
+.give.alt { border-color: var(--color-rule); }
+.bmc { display: flex; align-items: center; justify-content: center; gap: var(--space-xs); width: 100%; min-height: 52px; margin-top: var(--space-lg);
+  background: var(--color-bmc); color: var(--color-bmc-ink); border: var(--rule-hair) solid var(--color-bmc-ink); border-radius: var(--radius-pill);
+  font-family: var(--font-bmc); font-size: 1.75rem; line-height: 1; text-decoration: none;
+  transition: transform var(--dur-micro) var(--ease-out), box-shadow var(--dur-short) var(--ease-out); }
+.bmc svg { width: 26px; height: 26px; fill: var(--color-bmc-cup); stroke: var(--color-bmc-ink); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.bmc:hover { box-shadow: 0 2px 0 var(--color-bmc-ink); transform: translateY(-1px); }
+.bmc:active { transform: translateY(1px); box-shadow: none; }
+.give.primary { background: var(--color-ink); color: var(--color-paper); border-color: var(--color-ink); margin-top: var(--space-lg); }
+.give.primary:hover { background: var(--color-ink-2); }
+#support section + section { margin-top: var(--space-xl); padding-top: var(--space-xs); border-top: var(--rule-head) solid var(--color-ink); }
+.amounts { display: flex; flex-wrap: wrap; gap: var(--space-xs); border: 0; padding: 0; margin: var(--space-md) 0 var(--space-lg); }
+.amounts legend { padding: 0; margin-bottom: var(--space-xs); }
+.amounts input { position: absolute; opacity: 0; pointer-events: none; }
+.amounts label { display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--space-md); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-pill);
+  font-family: var(--font-display); color: var(--color-ink); cursor: pointer; transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out); }
+.amounts label:hover { border-color: var(--color-ink-2); }
+.amounts input:checked + label { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper); }
+.amounts input:focus-visible + label { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.lab { display: flex; justify-content: space-between; font-size: var(--text-sm); color: var(--color-ink); margin-bottom: var(--space-2xs); }
+.lab span { color: var(--color-muted); font-size: var(--text-xs); }
+/* Fields as ruled lines on the card, not boxed form inputs. */
+#support .field { min-height: 44px; padding: var(--space-xs) 0; border: 0; border-bottom: var(--rule-hair) solid var(--color-ink-2); border-radius: 0; background: transparent; }
+#support .field:focus-visible { outline: none; border-bottom-color: var(--color-accent); box-shadow: 0 1px 0 var(--color-accent); }
+#support textarea.field { resize: vertical; line-height: 1.6; font-family: var(--font-display); }
+.hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.upi-id { margin-top: var(--space-sm); text-align: center; }
+.upi-help { margin-top: var(--space-xs); text-align: center; }
+/* Phones get the Pay button, which opens the UPI app; everyone gets the QR (on a phone: screenshot it, or let someone else scan it). */
+#upi-box:not(.phone) .upi-id { margin-top: var(--space-lg); }
+.link { color: var(--color-ink); text-decoration: underline; text-decoration-color: var(--color-accent); text-underline-offset: 0.2em; font-size: inherit; }
+.link:hover { color: var(--color-accent); }
+.note-btn { margin-top: var(--space-lg); }
+.note-status { margin-top: var(--space-xs); text-align: center; min-height: 1.4em; }
+.note-status + .give.primary { margin-top: var(--space-xs); }
+
+/* Install bar and the one-time swipe hint sit at the bottom, above the safe area; both are hidden by default. */
+.dock { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + var(--tabs-h) + var(--space-sm)); transform: translateX(-50%); z-index: var(--z-toast);
+  width: min(calc(100% - 2 * var(--space-md)), 30rem); }
+.install-bar { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-md);
+  background: var(--color-card); border-top: var(--rule-head) solid var(--color-ink); box-shadow: var(--shadow-card); color: var(--color-ink); }
+.install-bar p { flex: 1; font-size: var(--text-sm); line-height: 1.4; }
+.install-bar .pill { flex: none; padding-inline: var(--space-md); background: var(--color-ink); color: var(--color-paper); border-color: var(--color-ink); }
+.install-bar .pill:hover { background: var(--color-ink-2); }
+.install-bar .close { position: static; min-width: 40px; min-height: 40px; font-size: var(--text-lg); }
+.hint { display: flex; align-items: center; gap: var(--space-xs); width: auto; white-space: nowrap; pointer-events: none; padding: var(--space-xs) var(--space-md);
+  background: var(--color-card); border-radius: var(--radius-pill); box-shadow: var(--shadow-card); color: var(--color-ink-2); font-size: var(--text-sm); }
+.hint svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; animation: nudge 1.6s var(--ease-in-out) infinite; }
+#toast { top: calc(env(safe-area-inset-top) + var(--space-3xl)); bottom: auto; }  /* clear of the install and support cards below */
+@keyframes nudge { 0%, 100% { transform: translateY(4px); opacity: 0.5; } 50% { transform: translateY(-4px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .hint svg { animation: none; } }
+.steps { margin-top: var(--space-md); padding-left: var(--space-lg); color: var(--color-ink); }
+.steps li { margin-top: var(--space-sm); }
+.steps svg { display: inline-block; width: 18px; height: 18px; vertical-align: -3px; margin-inline: var(--space-3xs); fill: none; stroke: var(--color-accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.row-btn { display: flex; justify-content: space-between; align-items: center; width: 100%; white-space: nowrap; min-height: 48px; border-bottom: var(--rule-hair) solid var(--color-rule); color: var(--color-ink); text-align: left; }
+.row-btn span { color: var(--color-accent); }
+#results button { font-family: var(--font-body); font-size: var(--text-sm); line-height: 1.5; padding-block: var(--space-sm); color: var(--color-ink-2); }
+#results b { font-family: var(--font-display); font-weight: var(--serif-small); color: var(--color-ink); margin-right: var(--space-xs); }
+.field { width: 100%; min-height: 48px; padding: 0 var(--space-md); border: var(--rule-hair) solid var(--color-ink-2); border-radius: var(--radius-pill);
+  background: var(--color-paper); color: var(--color-ink); font: inherit; margin-bottom: var(--space-md); }
+.field::placeholder { color: var(--color-muted); }
+.end { text-align: left; }
+.end h2 { font-size: var(--text-2xl); margin-bottom: var(--space-md); }
+.end p { color: var(--color-ink-2); }
+.end .actions { flex-wrap: wrap; }
+.trust { margin-top: var(--space-md); color: var(--color-ink-2); }
+.qr { margin: var(--space-lg) auto 0; max-width: 13rem; text-align: center; }
+.qr img { width: 100%; height: auto; padding: var(--space-sm); background: var(--color-qr); border: var(--rule-hair) solid var(--color-rule); }
+.qr figcaption { margin-top: var(--space-xs); }
+
+/* --- Daily progress: a ring for today, a streak, the whole Gita as a bar, the last seven days */
+.tabs .ring { width: 26px; height: 26px; }
+.tabs .ring circle { fill: none; stroke-width: 2.4; }
+.tabs .ring .bg { stroke: var(--color-rule); }
+.tabs .ring .fg { stroke: var(--color-accent); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset var(--dur-long) var(--ease-out); }
+.prog-top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-lg); align-items: center; padding-bottom: var(--space-lg); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.big-ring { width: 112px; height: 112px; position: relative; }
+.big-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.big-ring circle { fill: none; stroke-width: 7; }
+.big-ring .bg { stroke: var(--color-paper-2); }
+.big-ring .fg { stroke: var(--color-accent); stroke-linecap: round; transition: stroke-dashoffset var(--dur-long) var(--ease-out); }
+.big-ring b { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-display); font-weight: var(--serif-small); font-size: var(--text-2xl); color: var(--color-ink); }
+.big-ring b small { display: block; font-family: var(--font-body); font-size: var(--text-xs); color: var(--color-muted); text-align: center; }
+.prog-top h3 { font-family: var(--font-display); font-weight: var(--serif-small); font-size: var(--text-lg); color: var(--color-ink); }
+.prog-top p { color: var(--color-ink-2); font-size: var(--text-sm); margin-top: var(--space-2xs); }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.stats div { padding: var(--space-md) 0; }
+.stats div + div { border-left: var(--rule-hair) solid var(--color-rule); padding-left: var(--space-md); }
+.stats b { display: block; font-family: var(--font-display); font-weight: var(--serif-small); font-size: var(--text-2xl); color: var(--color-ink); line-height: 1.2; }
+.stats span { font-size: var(--text-xs); color: var(--color-muted); }
+.prog h4 { margin: var(--space-lg) 0 var(--space-sm); font-size: var(--text-sm); font-weight: 500; color: var(--color-ink); }
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-xs); align-items: end; height: 96px; }
+.week div { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: var(--space-2xs); height: 100%; font-size: var(--text-xs); color: var(--color-muted); }
+.week i { display: block; width: 100%; max-width: 28px; min-height: 3px; background: var(--color-paper-3); border-radius: 2px 2px 0 0; }
+.week i.met { background: var(--color-accent); }
+.week .today { color: var(--color-ink); font-weight: 500; }
+.chap-bars { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-xs) var(--space-sm); }
+.chap-bars button { display: grid; gap: var(--space-2xs); padding: var(--space-2xs) 0; text-align: left; font-size: var(--text-xs); color: var(--color-ink-2); }
+.chap-bars button:hover { color: var(--color-accent); }
+.chap-bars s { display: block; height: 4px; background: var(--color-paper-2); border-radius: 2px; overflow: hidden; text-decoration: none; }
+.chap-bars s i { display: block; height: 100%; background: var(--color-accent); }
+.goals { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.goals button { min-height: 40px; padding: 0 var(--space-md); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-pill); color: var(--color-ink); font-size: var(--text-sm); }
+.goals button:hover { border-color: var(--color-ink-2); }
+.goals button[aria-pressed="true"] { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper); }
+
+/* --- Mood: six feelings and a box for anything else, then verses for that feeling */
+.moods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xs); }
+.moods button { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3xs); min-height: 76px; padding: var(--space-sm); border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-pill); background: var(--color-card); text-align: left; transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
+.moods button:hover { border-color: var(--color-ink); }
+.moods button:active { transform: scale(0.98); }
+.moods b { font-weight: 500; color: var(--color-ink); font-size: var(--text-sm); }
+.moods small { color: var(--color-muted); font-size: var(--text-xs); }
+.mood-other { display: flex; gap: var(--space-xs); margin-top: var(--space-md); }
+.mood-other .field { margin: 0; flex: 1; min-width: 0; }
+.mood-other .pill { flex: none; padding-inline: var(--space-md); background: var(--color-ink); color: var(--color-paper); border-color: var(--color-ink); }
+.mood-skip { margin-top: var(--space-md); color: var(--color-ink-2); text-decoration: underline; text-underline-offset: 0.2em; min-height: 44px; }
+.mood-skip:hover { color: var(--color-ink); }
+.mood-lead { color: var(--color-ink-2); margin-bottom: var(--space-md); max-width: 44ch; }
+.quote { padding: var(--space-md) 0; border-top: var(--rule-hair) solid var(--color-rule); }
+.quote:first-of-type { border-top: var(--rule-head) solid var(--color-ink); }
+.quote .ref { margin-bottom: var(--space-2xs); }
+.quote p { font-family: var(--font-display); font-weight: var(--serif-small); font-size: var(--text-lg); line-height: 1.45; color: var(--color-ink); }
+.quote .t { font-family: var(--font-tr, var(--font-body)); font-size: var(--text-sm); color: var(--color-ink-2); margin-top: var(--space-xs); line-height: 1.6; }
+.quote button { margin-top: var(--space-xs); font-size: var(--text-sm); color: var(--color-accent); text-decoration: underline; text-underline-offset: 0.2em; }
+.mood-back { margin-top: var(--space-md); }
+@media (max-width: 26rem) { .moods { grid-template-columns: repeat(2, minmax(0, 1fr)); } .chap-bars { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.mood-acts { display: flex; flex-wrap: wrap; gap: var(--space-sm); margin-top: var(--space-md); }
+.mood-acts .mood-back { margin-top: 0; }
+.home-link { display: inherit; align-items: inherit; gap: inherit; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.home-link:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 4px; border-radius: 4px; }
+
+/* --- Tap a word: its meaning in a small card under it (from the verse's word-by-word notes) */
+.w { cursor: pointer; border-radius: 4px; padding: 0 1px; margin: 0 -1px; transition: background-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out); -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) { .w:hover { background: color-mix(in srgb, var(--color-ink) 7%, transparent); } }
+.w.on { background: var(--color-accent); color: var(--color-paper); }
+#wordpop { position: fixed; z-index: 60; width: min(26rem, calc(100vw - 24px)); background: var(--color-card, #fff); color: var(--color-ink); border-radius: 12px; overflow: hidden;
+  box-shadow: 0 18px 50px rgba(28, 17, 10, 0.18), 0 2px 8px rgba(28, 17, 10, 0.08); animation: wp-in 0.18s var(--ease-out); }
+@keyframes wp-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { #wordpop { animation: none; } }
+.wp-body { padding: 18px 20px 16px; }
+.wp-top { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.wp-word { font-family: var(--font-display); font-size: var(--text-2xl, 1.6rem); line-height: 1.15; font-weight: 600; }
+.wp-forms { margin-top: 4px; font-family: var(--font-display); font-size: var(--text-lg); color: var(--color-ink-2); }
+.wp-forms .dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--color-muted); vertical-align: middle; margin: 0 10px; }
+.wp-tools { display: flex; gap: 2px; flex: none; margin: -6px -8px 0 0; }
+.wp-tools button { width: 40px; height: 40px; display: grid; place-items: center; border: 0; background: none; color: var(--color-ink); font-size: 1.7rem; line-height: 1; cursor: pointer; border-radius: 50%; }
+.wp-tools button:hover { background: color-mix(in srgb, var(--color-ink) 7%, transparent); }
+.wp-say svg { width: 22px; height: 22px; fill: none; stroke: var(--color-accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.wp-say svg path:first-child { fill: var(--color-accent); }
+.wp-kind { margin-top: 14px; font-size: var(--text-sm); color: var(--color-muted); }
+.wp-means { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.wp-means li { position: relative; padding-left: 20px; line-height: 1.5; }
+.wp-means li::before { content: ""; position: absolute; left: 2px; top: 0.55em; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--color-muted); }
+.wp-means b { font-weight: 600; font-style: italic; margin-right: 4px; }
+.wp-foot { display: flex; width: 100%; justify-content: center; align-items: center; gap: 8px; padding: 14px; border: 0; background: color-mix(in srgb, var(--color-ink) 4%, var(--color-card, #fff)); color: var(--color-accent); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.wp-foot svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* --- Pages: Mood, Today and Saved open as whole pages over the reader. The tab bar stays below them, so a tab switches page. */
+.tabs { z-index: calc(var(--z-sticky-nav) + 2); }
+.tabs button[aria-current="page"] { color: var(--color-ink); }
+.tabs button[aria-current="page"]::after { content: ""; display: block; width: 18px; height: 2px; border-radius: 2px; background: var(--color-ink); margin-top: 1px; }
+dialog.page { margin: 0; width: 100%; max-width: none; max-height: none; height: auto; border: 0; border-radius: 0; box-shadow: none; padding: 0; background: var(--color-paper); }
+dialog.page[open] { position: fixed; top: 0; left: 0; right: 0; bottom: calc(var(--tabs-h) + env(safe-area-inset-bottom)); z-index: calc(var(--z-sticky-nav) + 1);
+  display: flex; flex-direction: column; overflow: hidden; animation: page-in 0.32s var(--ease-out); }
+@keyframes page-in { from { opacity: 0; transform: translateY(14px); } }
+@media (prefers-reduced-motion: reduce) { dialog.page[open] { animation: none; } }
+.page-bar { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-xs); min-height: 56px; padding: calc(env(safe-area-inset-top) + var(--space-sm)) var(--space-md) var(--space-sm); border-bottom: var(--rule-hair) solid var(--color-rule); background: var(--color-paper); }
+.page-bar h2 { grid-column: 2; grid-row: 1; margin: 0; font-size: var(--text-lg); color: var(--color-ink); }
+.page-bar .back { grid-column: 1; grid-row: 1; justify-self: start; display: inline-flex; align-items: center; gap: var(--space-2xs); min-height: 40px; padding: 0 var(--space-sm) 0 var(--space-2xs); margin-left: calc(-1 * var(--space-2xs)); border-radius: var(--radius-pill); color: var(--color-ink-2); font-size: var(--text-sm); }
+.page-bar .back:hover { color: var(--color-ink); background: var(--color-paper-2); }
+.page-bar .back[hidden] { display: none; }
+.page-bar .back svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.page-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+.page-in { max-width: 40rem; margin: 0 auto; padding: var(--space-lg) var(--space-lg) var(--space-3xl); }
+.page-in > h3 { font-family: var(--font-display); font-weight: var(--display-weight); font-size: var(--text-2xl); line-height: 1.15; color: var(--color-ink); }
+
+/* --- The Mood page: a greeting, six faces, and the verses you kept for each feeling */
+.mood-page { --m: #c9a46a; }
+.hello { font-size: var(--text-sm); letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-muted); margin-bottom: var(--space-2xs); }
+.mood-page h3.ask + .mood-lead { margin-top: var(--space-sm); }
+.mood-page h3.ask { font-size: clamp(2rem, 8vw, 2.6rem); line-height: 1.05; letter-spacing: var(--tracking-display, -0.01em); }
+.face { display: block; width: 44px; height: 44px; flex: none; }
+.face .f { fill: var(--c); }
+.face .l { fill: none; stroke: #2a1a10; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.face .d { fill: #2a1a10; }
+.face .x { fill: #fff; opacity: 0.85; }
+.moods { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-sm); margin-top: var(--space-lg); }
+@media (min-width: 34rem) { .moods { grid-template-columns: repeat(4, minmax(0, 1fr)); } .moods button { flex-direction: column; align-items: flex-start; } }
+.moods button { flex-direction: row; align-items: center; gap: var(--space-sm); min-height: 76px; border-radius: 16px; border-color: transparent;
+  background: color-mix(in srgb, var(--c) 16%, var(--color-card)); }
+.moods button:hover { border-color: var(--c); background: color-mix(in srgb, var(--c) 26%, var(--color-card)); }
+.moods button span.n { display: grid; gap: 1px; }
+.moods .face { width: 40px; height: 40px; transition: transform var(--dur-short) var(--ease-out); }
+.moods button:hover .face { transform: rotate(-6deg) scale(1.06); }
+.kept-sec { margin-top: var(--space-2xl); }
+.kept-sec h4, .mood-shelf h4 { font-size: var(--text-sm); font-weight: 500; color: var(--color-ink); margin-bottom: var(--space-xs); }
+.kept-sec p.small { margin-bottom: var(--space-sm); }
+.kept { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.kept button { display: inline-flex; align-items: center; gap: var(--space-xs); min-height: 44px; padding: 0 var(--space-md) 0 var(--space-2xs); border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--c) 16%, var(--color-card)); color: var(--color-ink); font-size: var(--text-sm); }
+.kept button:hover { background: color-mix(in srgb, var(--c) 30%, var(--color-card)); }
+.kept .face { width: 32px; height: 32px; }
+.kept b { font-weight: 600; }
+/* the answer: the feeling's colour washes the top of the page */
+.mood-hero { margin: calc(-1 * var(--space-lg)) calc(-1 * var(--space-lg)) 0; padding: var(--space-xl) var(--space-lg) var(--space-lg);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--m) 30%, var(--color-paper)), var(--color-paper)); display: grid; grid-template-columns: auto 1fr; gap: var(--space-md); align-items: center; }
+.mood-hero .face { width: 64px; height: 64px; }
+.mood-hero h3 { font-family: var(--font-display); font-weight: var(--display-weight); font-size: var(--text-2xl); line-height: 1.12; color: var(--color-ink); }
+.mood-hero p { grid-column: 1 / -1; color: var(--color-ink-2); max-width: 44ch; }
+.mv { margin-top: var(--space-md); padding: var(--space-lg); background: var(--color-card); border-radius: 18px; box-shadow: 0 1px 0 var(--color-rule), 0 12px 32px rgba(28, 17, 10, 0.06);
+  animation: mv-in 0.4s var(--ease-out); }
+@keyframes mv-in { from { opacity: 0; transform: translateY(8px) scale(0.99); } }
+@media (prefers-reduced-motion: reduce) { .mv { animation: none; } }
+.mv .ref { display: flex; justify-content: space-between; gap: var(--space-sm); }
+.mv .sa { font-family: var(--font-display); font-size: var(--text-lg); line-height: 1.7; color: var(--color-ink); white-space: pre-line; }
+.mv .en { margin-top: var(--space-md); padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); font-family: var(--font-display); font-weight: var(--serif-small); font-size: var(--text-lg); line-height: 1.45; color: var(--color-ink); }
+.mv .t { font-family: var(--font-tr, var(--font-body)); font-size: var(--text-sm); color: var(--color-ink-2); margin-top: var(--space-sm); line-height: 1.65; }
+.mood-acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-xs); margin-top: var(--space-md); }
+.mood-acts .pill { width: 100%; min-height: 48px; }
+.mood-acts .pill.primary { background: var(--color-ink); color: var(--color-paper); border-color: var(--color-ink); }
+.keep[aria-pressed="true"] { background: var(--color-love); border-color: var(--color-love); color: #fff; }
+.keep[aria-pressed="true"] svg path { fill: #fff; }
+.mood-links { display: flex; flex-wrap: wrap; gap: var(--space-md); margin-top: var(--space-lg); }
+.mood-links button { min-height: 44px; color: var(--color-ink-2); text-decoration: underline; text-underline-offset: 0.2em; font-size: var(--text-sm); }
+.mood-links button:hover { color: var(--color-ink); }
+.shelf-list .mv { margin-top: var(--space-sm); }
+.shelf-list .mv .en { border-top: 0; padding-top: 0; margin-top: var(--space-xs); }
+.shelf-acts { display: flex; gap: var(--space-md); margin-top: var(--space-sm); }
+.shelf-acts button { min-height: 40px; font-size: var(--text-sm); color: var(--color-accent); text-decoration: underline; text-underline-offset: 0.2em; }
+.shelf-acts button.rm { color: var(--color-muted); }
+/* Saved page: each verse with its first line, not just a number */
+#saved-list .mv { cursor: default; }
+#saved-list .mv .en { border-top: 0; padding-top: 0; margin-top: var(--space-xs); font-size: var(--text-md); }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* --- Paying a personal UPI ID: copy it and pay from the app (direct links to personal IDs are often blocked) */
+.upi-steps { margin: var(--space-sm) 0 0; padding: var(--space-md) var(--space-md) var(--space-md) calc(var(--space-md) + 1.2em); background: var(--color-paper-2); border-radius: 12px; color: var(--color-ink); font-size: var(--text-sm); line-height: 1.6; }
+.upi-steps[hidden] { display: none; }
+.upi-steps li + li { margin-top: var(--space-2xs); }
+.upi-steps b { font-weight: 600; word-break: break-all; }
+/* --- Feedback, inside Display */
+.fb { display: grid; gap: var(--space-sm); padding: var(--space-md) 0; border-bottom: var(--rule-hair) solid var(--color-rule); }
+.fb[hidden] { display: none; }
+.fb-kinds { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.fb-kinds button { min-height: 40px; padding: 0 var(--space-md); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-pill); font-size: var(--text-sm); color: var(--color-ink); }
+.fb-kinds button[aria-pressed="true"] { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper); }
+.fb textarea.field { border-radius: 14px; padding: var(--space-sm) var(--space-md); line-height: 1.55; resize: vertical; min-height: 110px; font-family: var(--font-body); }
+.fb .fb-send { justify-self: start; min-height: 46px; padding-inline: var(--space-lg); background: var(--color-ink); color: var(--color-paper); border-color: var(--color-ink); }
+.fb-status:empty { display: none; }
+/* --- Read and like: red, so they read as chosen */
+:root { --color-love: #d23b3b; }
+.actions [data-act="save"][aria-pressed="true"] { color: var(--color-love); border-color: var(--color-love); }
+.actions [data-act="save"][aria-pressed="true"]:hover { background: var(--color-love); color: #fff; }
+.actions .readbtn svg path { fill: none !important; }
+.actions .readbtn[aria-pressed="true"] { background: var(--color-love); border-color: var(--color-love); color: #fff; }
+.actions .readbtn[aria-pressed="true"]:hover { background: #b92f2f; }
+.readbtn .on { display: none; } .readbtn[aria-pressed="true"] .on { display: inline; } .readbtn[aria-pressed="true"] .off { display: none; }
+
+/* --- Support sits in the top bar */
+header .support-top { background: var(--color-coffee); border-color: var(--color-coffee); color: var(--color-paper); padding-inline: var(--space-sm); }
+header .support-top:hover { background: #5f3618; border-color: #5f3618; color: var(--color-paper); }
+@media (max-width: 26rem) { #share-app { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 class="brand"><a class="home-link" href="./" aria-label="Gita Scroll home page" onclick="try{sessionStorage.goHome='1'}catch(e){}"><svg class="mascot" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 9.5C12.2 7 7.6 6.8 4 7.8V20.3c3.6-1 8.2-.8 12 1.7 3.8-2.5 8.4-2.7 12-1.7V7.8c-3.6-1-8.2-.8-12 1.7zM16 9.5V22"/><path d="M7 11.4c2-.4 3.9-.2 6 .6M7 14.4c2-.4 3.9-.2 6 .6M19 12c2.1-.8 4-1 6-.6M19 15c2.1-.8 4-1 6-.6"/><path d="M9.5 23.5 22.5 29.5M22.5 23.5 9.5 29.5"/></svg><span class="word">Gita Scroll</span></a></h1>
+  <button class="pill chap" id="open-chapters" aria-haspopup="dialog" aria-label="Chapters"><span id="chap-label">Ch 1</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button class="pill chap" id="open-langs" aria-haspopup="dialog" aria-label="Translation language"><span id="lang-label" lang="hi">हिन्दी</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button class="pill support-top" id="open-support" hidden>Support</button>
+  <button class="pill" id="share-app" aria-label="Share Gita Scroll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg></button>
+</header>
+
+<nav class="tabs" aria-label="Sections">
+  <button id="open-read" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C9.6 5 6.6 4.8 3.5 5.5v12.5c3.1-.7 6.1-.5 8.5 1 2.4-1.5 5.4-1.7 8.5-1V5.5c-3.1-.7-6.1-.5-8.5 1zM12 6.5V19"/></svg>Read</button>
+  <button id="open-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>Search</button>
+  <button id="open-mood"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.2c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2"/><path d="M9.2 9.8h.01M14.8 9.8h.01" stroke-width="2.2"/></svg>Mood</button>
+  <button id="open-progress"><svg class="ring" viewBox="0 0 26 26" aria-hidden="true"><circle class="bg" cx="13" cy="13" r="10"/><circle class="fg" id="tab-ring" cx="13" cy="13" r="10" stroke-dasharray="62.83" stroke-dashoffset="62.83"/></svg>Today</button>
+  <button id="open-saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Saved</button>
+  <button id="open-settings"><span class="aa" aria-hidden="true">Aa</span>Display</button>
+</nav>
+<main id="feed" aria-live="polite"><p class="verse">Loading…</p></main>
+
+<div class="dock hint" id="toast" role="status" hidden></div>
+<div class="dock hint" id="hint" hidden aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg>Swipe up for the next verse</div>
+<div class="dock install-bar" id="install-bar" role="region" aria-label="Install Gita Scroll" hidden>
+  <p>Keep Gita Scroll on your home screen. It opens like an app and works offline.</p>
+  <button class="pill" id="install-go">Install</button>
+  <button class="close" id="install-later" aria-label="Not now">×</button>
+</div>
+
+<div class="dock install-bar" id="nudge" role="region" aria-label="Support Gita Scroll" hidden>
+  <p>Gita Scroll is free and always will be. If it helps you, you can buy me a chai.</p>
+  <button class="pill" id="nudge-go">Support</button>
+  <button class="close" id="nudge-later" aria-label="Not now">×</button>
+</div>
+
+<dialog id="install-help">
+  <button class="close" aria-label="Close" onclick="this.closest('dialog').close()">×</button>
+  <h2>Add to your home screen</h2>
+  <p class="small">Once added, Gita Scroll opens from its own icon, full screen, even without internet.</p>
+  <ol class="steps" data-for="android">
+    <li>If you opened this link inside WhatsApp or Instagram, tap <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg> at the top and choose Open in Chrome.</li>
+    <li>In Chrome, tap <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg> at the top right.</li>
+    <li>Tap Add to Home screen or Install app, then Install.</li>
+  </ol>
+  <ol class="steps" data-for="desktop">
+    <li>In Chrome or Edge, click the install icon at the right end of the address bar.</li>
+    <li>Or open the browser menu and choose Install Gita Scroll.</li>
+  </ol>
+  <ol class="steps" data-for="ios">
+    <li>If you opened this link inside WhatsApp or Instagram, first open it in Safari.</li>
+    <li>Tap the Share button <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg> in Safari’s toolbar.</li>
+    <li>Scroll down and tap Add to Home Screen <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>.</li>
+    <li>Tap Add. Gita Scroll appears with your other apps.</li>
+  </ol>
+  <button class="give" id="help-share">Share with a friend</button>
+</dialog>
+
+<dialog id="settings">
+  <button class="close" aria-label="Close" onclick="this.closest('dialog').close()">×</button>
+  <h2>Display</h2>
+  <label class="row">English meaning <input type="checkbox" data-pref="en" checked></label>
+  <label class="row">Translation (in the language you chose) <input type="checkbox" data-pref="hi" checked></label>
+  <label class="row">Transliteration <input type="checkbox" data-pref="tl" checked></label>
+  <label class="row">Real-life meaning (जीवन में) <input type="checkbox" data-pref="life" checked></label>
+  <button class="row-btn" id="install-row" hidden>Add to home screen <span>Install</span></button>
+  <button class="row-btn" id="age-row">Real-life meaning for <span id="age-now">Choose age</span></button>
+  <button class="row-btn" id="share-row">Share Gita Scroll with a friend <span>Share</span></button>
+  <button class="row-btn" id="fb-row" aria-expanded="false" aria-controls="fb-form">Send feedback <span>Write</span></button>
+  <form class="fb" id="fb-form" hidden>
+    <p class="small">Tell us what to fix or add. It goes straight to the maker.</p>
+    <div class="fb-kinds" role="group" aria-label="Kind of feedback">
+      <button type="button" data-kind="idea" aria-pressed="true">Idea</button>
+      <button type="button" data-kind="problem" aria-pressed="false">Something’s wrong</button>
+      <button type="button" data-kind="praise" aria-pressed="false">I love it</button>
+    </div>
+    <textarea class="field" id="fb-msg" rows="4" maxlength="1000" placeholder="Write your feedback…" aria-label="Your feedback" required></textarea>
+    <input class="field" id="fb-contact" maxlength="120" autocomplete="email" placeholder="Email or phone (optional, for a reply)" aria-label="Email or phone, optional">
+    <input type="text" name="web" id="fb-web" tabindex="-1" autocomplete="off" aria-hidden="true" class="sr-only">
+    <button class="pill fb-send" type="submit">Send feedback</button>
+    <p class="small fb-status" id="fb-status" role="status"></p>
+  </form>
+  <p class="small trust">Free for everyone. No sign-up, no ads. Works offline once opened.</p>
+  <p class="small" id="credits"></p>
+</dialog>
+
+<dialog id="search">
+  <button class="close" aria-label="Close" onclick="this.closest('dialog').close()">×</button>
+  <h2>Search the Gita</h2>
+  <input class="field" id="q" type="search" placeholder="Try peace, karma, शांति or 2.47" aria-label="Search verses" autocomplete="off">
+  <div id="results" aria-live="polite"></div>
+</dialog>
+<dialog id="mood" class="page mood-page" aria-labelledby="mood-h">
+  <div class="page-bar"><button class="back" id="mood-back" type="button" hidden aria-label="Back to all feelings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Feelings</button><h2>Mood</h2></div>
+  <div class="page-body"><div class="page-in">
+  <div id="mood-pick">
+    <p class="hello" id="mood-hello">Good evening</p>
+    <h3 class="ask" id="mood-h">How are you feeling right now?</h3>
+    <p class="mood-lead">Pick one, or say it in your own words. The Gita answers with a verse for it, a different one each time.</p>
+    <div class="moods" id="mood-list"></div>
+    <form class="mood-other" id="mood-form">
+      <input class="field" id="mood-text" placeholder="Something else? Type it here" aria-label="Describe how you feel" autocomplete="off" maxlength="120">
+      <button class="pill" type="submit">Find a verse</button>
+    </form>
+    <section class="kept-sec" id="kept-sec" hidden>
+      <h4>Verses you kept</h4>
+      <p class="small">When the feeling comes back, open it here.</p>
+      <div class="kept" id="kept-list"></div>
+    </section>
+    <button class="link-btn small mood-skip" id="mood-skip" type="button">Not now, just read</button>
+  </div>
+  <div id="mood-out" hidden>
+    <div class="mood-hero"><span id="mood-face"></span><h3 id="mood-title"></h3><p id="mood-line"></p></div>
+    <div id="mood-verses"></div>
+    <div class="mood-acts">
+      <button class="pill primary" id="mood-next" type="button">Another verse</button>
+      <button class="pill keep" id="mood-keep" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span id="mood-keep-t">Keep it</span></button>
+    </div>
+    <div class="mood-links"><button type="button" id="mood-read">Read it in the Gita</button><button type="button" id="mood-shelf-open" hidden></button><button type="button" id="mood-again">Another feeling</button></div>
+  </div>
+  <div id="mood-shelf" class="mood-shelf" hidden>
+    <div class="mood-hero"><span id="shelf-face"></span><h3 id="shelf-title"></h3><p id="shelf-line"></p></div>
+    <div class="shelf-list" id="shelf-list"></div>
+    <div class="mood-links"><button type="button" id="shelf-more">Find another verse for it</button><button type="button" id="shelf-back">All feelings</button></div>
+  </div>
+  </div></div>
+</dialog>
+<dialog id="progress" aria-labelledby="progress-h" class="prog page">
+  <div class="page-bar"><h2>Today</h2></div>
+  <div class="page-body"><div class="page-in">
+  <h3 id="progress-h" class="sr-only">Your reading</h3>
+  <div class="prog-top">
+    <div class="big-ring"><svg viewBox="0 0 112 112" aria-hidden="true"><circle class="bg" cx="56" cy="56" r="48"/><circle class="fg" id="big-ring" cx="56" cy="56" r="48" stroke-dasharray="301.6" stroke-dashoffset="301.6"/></svg><b id="ring-num">0<small>of 5</small></b></div>
+    <div><h3 id="prog-head">Today</h3><p id="prog-line"></p></div>
+  </div>
+  <div class="stats">
+    <div><b id="st-streak">0</b><span>day streak</span></div>
+    <div><b id="st-best">0</b><span>best streak</span></div>
+    <div><b id="st-total">0</b><span>of 701 verses read</span></div>
+  </div>
+  <h4>Last 7 days</h4>
+  <div class="week" id="week"></div>
+  <h4>Daily goal</h4>
+  <div class="goals" id="goals"></div>
+  <h4>Chapters</h4>
+  <div class="chap-bars" id="chap-bars"></div>
+  <p class="small trust">Progress stays on this phone. Tap Mark as read under a verse to count it.</p>
+  </div></div>
+</dialog>
+<dialog id="saved" class="page"><div class="page-bar"><h2>Saved</h2></div>
+  <div class="page-body"><div class="page-in"><h3>Verses you liked</h3><div id="saved-list"></div>
+  <section class="kept-sec" id="saved-kept" hidden><h4>Kept for a feeling</h4><div class="kept" id="saved-kept-list"></div></section></div></div></dialog>
+<dialog id="support">
+  <button class="close" aria-label="Close" onclick="this.closest('dialog').close()">×</button>
+  <h2>Support Gita Scroll</h2>
+  <p class="small">Gita Scroll is free for everyone, with no ads. If it brings you something, you can buy the maker a chai. Any amount helps.</p>
+
+  <section id="upi-box" hidden>
+    <h3 class="sub">UPI, from India</h3>
+    <p class="small">GPay, PhonePe, Paytm or any bank app.</p>
+    <fieldset class="amounts"><legend class="small">Amount</legend>
+      <input type="radio" name="amt" id="a21" value="21"><label for="a21">₹21</label>
+      <input type="radio" name="amt" id="a51" value="51" checked><label for="a51">₹51</label>
+      <input type="radio" name="amt" id="a101" value="101"><label for="a101">₹101</label>
+      <input type="radio" name="amt" id="a251" value="251"><label for="a251">₹251</label>
+      <input type="radio" name="amt" id="a0" value=""><label for="a0">Your choice</label>
+    </fieldset>
+    <label class="lab" for="note-name">Your name <span>optional</span></label>
+    <input class="field" id="note-name" maxlength="60" autocomplete="name">
+    <label class="lab" for="note-msg">A note for the maker <span>optional</span></label>
+    <textarea class="field note" id="note-msg" maxlength="280" rows="3"></textarea>
+    <input id="note-web" tabindex="-1" autocomplete="off" aria-hidden="true" class="hp">
+    <button class="give note-btn" id="send-note" type="button" disabled>Send my note</button>
+    <p class="small note-status" id="note-status" role="status"></p>
+    <button class="give primary" id="upi-copy-pay" type="button">Copy UPI ID and pay ₹51</button>
+    <ol class="upi-steps" id="upi-steps" hidden>
+      <li>Open GPay, PhonePe, Paytm or your bank app.</li>
+      <li>Tap <b>Pay to UPI ID</b> (or Pay anyone) and paste <b class="upi-id-t">pprateek936@oksbi</b></li>
+      <li>Enter <b id="upi-amt-step">₹51</b> and pay.</li>
+    </ol>
+    <p class="small upi-id"><span id="upi-id"></span> <button class="link" id="copy-upi" type="button">Copy</button></p>
+    <a class="give" id="give-upi">Or try paying directly</a>
+    <p class="small upi-help" id="upi-help">Some UPI apps block direct payment links to a personal UPI ID and show “bank limit exceeded”. Copying the UPI ID always works.</p>
+    <figure class="qr" id="upi-qr"><img src="upi-qr.png" width="452" height="450" alt="UPI QR code for pprateek936@oksbi">
+      <figcaption class="small">Scan with GPay, PhonePe, Paytm or any UPI app, then enter the amount. On a phone? Screenshot it and pick it from the gallery in your UPI app’s scanner. The QR can’t carry your note, so send it with Send my note above.</figcaption></figure>
+  </section>
+
+  <section id="bmc-box" hidden>
+    <h3 class="sub">Card, from anywhere</h3>
+    <p class="small">For debit and credit cards, including cards from outside India. You can leave a message there too. Buy Me a Coffee doesn’t take UPI, so from India, UPI above is easiest.</p>
+    <a class="bmc" id="give-link" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8.5 3.5v2.5M12 3.5v2.5"/></svg><span>Buy me a coffee</span></a>
+  </section>
+</dialog>
+
+<dialog id="chapters" aria-labelledby="chapters-h"><button class="close" aria-label="Close" onclick="this.closest('dialog').close()">×</button>
+  <h2 id="chapters-h">Chapters</h2><ol class="index" id="chapter-list"></ol></dialog>
+<dialog id="langs" aria-labelledby="langs-h"><button class="close" aria-label="Close" onclick="this.closest('dialog').close()">×</button>
+  <h2 id="langs-h">Translation language</h2>
+  <p class="small">Changes the translation line under each verse. Sanskrit and English stay the same.</p>
+  <ul class="index langs" id="lang-list"></ul>
+  <h3 class="sub" id="soon-h">Coming soon</h3>
+  <p class="small">Being written verse by verse. Each one appears here as soon as it’s ready.</p>
+  <ul class="index langs" id="soon-list"></ul></dialog>
+<dialog id="age" aria-labelledby="age-h"><button class="close" aria-label="Close" onclick="this.closest('dialog').close()">×</button>
+  <h2 id="age-h">Who’s reading?</h2>
+  <p class="small">Many verses come with a short meaning for everyday life, written for your stage of life. You can change this any time under Display.</p>
+  <ul class="index ages" id="age-list"></ul>
+  <button class="link skip" id="age-skip" type="button">Skip for now</button></dialog>
+<dialog id="unlock" aria-labelledby="unlock-h"><button class="close" aria-label="Close" onclick="this.closest('dialog').close()">×</button>
+  <h2 id="unlock-h">Unlock every real-life meaning</h2>
+  <p class="small">One payment of ₹101 unlocks the real-life meanings for all 18 chapters on this device, for every age group, in Hindi and English. Chapters 1 and 2 are free for everyone. New meanings keep being added.</p>
+  <button class="give primary" id="unlock-copy-pay" type="button">Copy UPI ID and pay ₹101</button>
+  <ol class="upi-steps" id="unlock-steps" hidden>
+      <li>Open GPay, PhonePe, Paytm or your bank app.</li>
+      <li>Tap <b>Pay to UPI ID</b> (or Pay anyone) and paste <b class="upi-id-t">pprateek936@oksbi</b></li>
+      <li>Enter <b id="unlock-amt-step">₹101</b> and pay.</li>
+    </ol>
+  <a class="give" id="unlock-pay">Or try paying directly</a>
+  <figure class="qr"><img src="upi-qr.png" width="452" height="450" alt="UPI QR code for pprateek936@oksbi">
+    <figcaption class="small">Scan with any UPI app and pay ₹101 to pprateek936@oksbi. On a phone? Take a screenshot and choose it from the gallery in your UPI app’s scanner.</figcaption></figure>
+  <button class="give" id="unlock-paid" type="button">I’ve paid ₹101</button>
+  <div class="confirm" id="unlock-confirm" hidden>
+    <p>Did the ₹101 payment go through?</p>
+    <div class="row2"><button class="give primary" id="unlock-yes" type="button">Yes, unlock</button><button class="give" id="unlock-no" type="button">No</button></div>
+  </div>
+</dialog>
+<div id="wordpop" role="dialog" aria-modal="false" aria-labelledby="wp-word" hidden>
+  <div class="wp-body">
+    <div class="wp-top"><div><div class="wp-word" id="wp-word"></div><div class="wp-forms" id="wp-forms"></div></div>
+      <div class="wp-tools"><button class="wp-say" id="wp-say" aria-label="Hear the word" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+      <button class="wp-x" id="wp-x" aria-label="Close">×</button></div></div>
+    <div class="wp-kind" id="wp-kind">Sanskrit</div>
+    <ul class="wp-means" id="wp-means"></ul>
+  </div>
+  <button class="wp-foot" id="wp-all">See every word of this verse <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg></button>
+</div>
+<dialog id="words"><button class="close" aria-label="Close" onclick="this.closest('dialog').close()">×</button><h2 id="words-title"></h2><p class="wm" id="words-body"></p></dialog>
+
+
+<script>
+
+const $ = s => document.querySelector(s);
+const esc = s => s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const saved = new Set(JSON.parse(localStorage.saved || '[]'));
+let data;
+
+
+const io = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  localStorage.last = e.target.id;
+  if (e.target.tagName === 'ARTICLE') { if (++versesSeen === 3) showInstall(); localStorage.read = (+localStorage.read || 0) + 1; maybeNudge(); }
+  setChapter(chapterOf(e.target));
+}), {threshold: .6});
+
+// --- Translation languages. Sanskrit and English never change; only the translation line does.
+// Each language is data/tr/<code>.json (701 lines in verse order); data/tr/index.json lists the finished ones.
+const LANGS = {hi: ['हिन्दी', 'Hindi'], mr: ['मराठी', 'Marathi'], bn: ['বাংলা', 'Bengali'], ta: ['தமிழ்', 'Tamil'], te: ['తెలుగు', 'Telugu'],
+  or: ['ଓଡ଼ିଆ', 'Odia'], gu: ['ગુજરાતી', 'Gujarati'], kn: ['ಕನ್ನಡ', 'Kannada'], ml: ['മലയാളം', 'Malayalam'], pa: ['ਪੰਜਾਬੀ', 'Punjabi'],
+  bho: ['भोजपुरी', 'Bhojpuri'], gbm: ['गढ़वाली', 'Garhwali']};
+const FONTS = {bn: 'Bengali', ta: 'Tamil', te: 'Telugu', or: 'Oriya', gu: 'Gujarati', kn: 'Kannada', ml: 'Malayalam', pa: 'Gurmukhi'};
+let lang = 'hi', tr = null, trCh = null, order = new Map();
+const trOf = v => tr ? tr[order.get(v[0] + '.' + v[1])] : v[5];
+async function setLang(code, quiet) {
+  if (!LANGS[code]) code = 'hi';
+  if (code !== 'hi') {
+    try { const j = await (await fetch('data/tr/' + code + '.json')).json(); tr = j.verses; trCh = j.chapters || null; }
+    catch (err) { if (!quiet) toast('Could not load ' + LANGS[code][1] + '. Check your connection.'); return; }
+    if (FONTS[code] && code !== 'ta' && code !== 'bn' && code !== 'te' && code !== 'gu' && code !== 'kn' && code !== 'ml' && !document.getElementById('font-' + code))
+      document.head.appendChild(Object.assign(document.createElement('link'), {id: 'font-' + code, rel: 'stylesheet',
+        href: 'https://fonts.googleapis.com/css2?family=Noto+Sans+' + FONTS[code] + ':wght@400&display=swap'}));
+  } else tr = trCh = null;
+  lang = code; localStorage.lang = code; document.documentElement.dataset.tr = code;
+  $('#lang-label').textContent = LANGS[code][0]; $('#lang-label').lang = code;
+  if (data && !quiet) render(data);
+}
+// The language sheet: finished languages (data/tr/index.json) to pick, every other known one listed as coming soon.
+let live = ['hi'];
+function drawLangs() {
+  const row = (c, on) => `<li><button ${on ? `data-lang="${c}" aria-current="${c === lang}"` : 'disabled'}><span class="s" lang="${c}">${LANGS[c][0]}</span>` +
+    `<span class="m">${LANGS[c][1]}</span><span class="k">${on ? (c === lang ? 'Reading' : '') : 'Soon'}</span></button></li>`;
+  const soon = Object.keys(LANGS).filter(c => !live.includes(c));
+  $('#lang-list').innerHTML = live.map(c => row(c, true)).join('');
+  $('#soon-list').innerHTML = soon.map(c => row(c, false)).join('');
+  $('#soon-h').hidden = $('#soon-list').hidden = $('#soon-h').nextElementSibling.hidden = !soon.length;
+}
+fetch('data/tr/index.json').then(r => r.json()).then(list => { live = list.filter(c => LANGS[c]); }).catch(() => {});
+$('#open-langs').onclick = () => { drawLangs(); $('#langs').showModal(); };
+$('#lang-list').onclick = e => { const b = e.target.closest('[data-lang]'); if (!b) return; $('#langs').close(); setLang(b.dataset.lang); };
+
+// Chapter descriptions: Hindi has the full one; other languages a short one from their chapters.txt, if written.
+const chapSum = c => lang === 'hi' ? c.sum_hi : (trCh && trCh[c.n - 1]) || '';
+function render(d, first) {
+  data = d;
+  if (!order.size) d.verses.forEach((v, i) => order.set(v[0] + '.' + v[1], i));
+  $('#credits').textContent = 'Text: ' + d.source;
+  $('#chapter-list').innerHTML = d.chapters.map(c => `<li><button data-chap="${c.n}"><span class="n">${c.n}</span><span class="s" lang="sa">${esc(c.name)}</span>` +
+    `<span class="m">${esc(c.meaning)}</span><span class="k">${c.count} verses</span></button></li>`).join('');
+  $('#feed').innerHTML = d.chapters.map(c =>
+    `<section class="verse chap-intro" id="c${c.n}"><div class="ref">Chapter ${c.n}, ${c.count} verses</div>
+      <div class="sa">${esc(c.name)}</div><div class="tl">${esc(c.tr)} — ${esc(c.meaning)}</div>
+      <p class="en">${esc(c.sum_en)}</p>${chapSum(c) ? `<p class="hi" lang="${lang}">${esc(chapSum(c))}</p>` : ''}</section>` +
+    d.verses.filter(v => v[0] === c.n).map(card).join('')).join('') +
+    `<section class="verse end" id="end"><div class="ref">The end</div><h2>That was the last verse of the Bhagavad Gita.</h2>
+      <p>Gita Scroll is free, with no ads and no sign-up. If it has helped you, you can support it.</p>
+      <div class="actions"><button data-act="support" ${UPI_ID || COFFEE_URL ? '' : 'hidden'}>Support Gita Scroll</button><button data-act="share-app">Share Gita Scroll</button><button data-act="restart">Start again from chapter 1</button></div></section>`;
+  const last = document.getElementById((first && location.hash.slice(1)) || localStorage.last || '');
+  if (last) { last.scrollIntoView(); setChapter(chapterOf(last)); }
+  document.querySelectorAll('.verse').forEach(el => io.observe(el));
+}
+document.documentElement.dataset.tr = 'hi';
+// Real-life meanings by age group (data/life.json, written verse by verse; verses without one show no fold).
+const AGES = {teen: ['13–19', 'Teens', 'School, exams, friends, finding yourself'], twenties: ['20–29', 'Twenties', 'First jobs, big decisions, standing on your own'],
+  adult: ['30–59', 'Adults', 'Family, work, money, looking after others'], senior: ['60+', 'Seniors', 'Retirement, health, family, letting go']};
+let life = {groups: [], v: {}}, age = AGES[localStorage.age] ? localStorage.age : '';
+// Chapters in life.free are open to all; the others unlock on this device after the one-time Rs 101 UPI payment.
+let unlocked = localStorage.lifeUnlocked === '1';
+const lifeLangFor = g => localStorage.lifeLang || (g === 'teen' || g === 'twenties' ? 'en' : 'hi');
+function lifeOf(c, v) {
+  const t = life.v[c + '.' + v]; if (!t) return '';
+  const g = age || 'adult', i = life.groups.indexOf(g), en = (t.en || t.hi)[i];
+  const head = `<summary><b lang="hi">जीवन में</b><small>Real life, ${AGES[g][1].toLowerCase()} ${AGES[g][0]}</small></summary>`;
+  if (!(life.free || []).includes(c) && !unlocked)
+    return `<details class="life locked">${head}<div class="lock"><p>Real-life meanings from chapter 3 onwards unlock with one payment of ₹101. Chapters 1 and 2 are free.</p>
+      <button class="give primary" data-act="unlock">Unlock all for ₹101</button></div></details>`;
+  return `<details class="life">${head}<div class="ll" role="group" aria-label="Language"><button data-act="ll" data-ll="hi">हिंदी</button><button data-act="ll" data-ll="en">English</button></div>
+    <p lang="hi">${esc(t.hi[i])}</p><p lang="en">${esc(en)}</p></details>`;
+}
+function setLifeLang(l) { document.body.classList.toggle('life-en', l === 'en'); }
+function setAge(g) {
+  age = g; localStorage.age = g; setLifeLang(lifeLangFor(g)); $('#age-now').textContent = g ? AGES[g][1] + ' ' + AGES[g][0] : 'Choose age';
+  if (data) render(data);
+}
+$('#age-list').innerHTML = Object.entries(AGES).map(([k, a]) =>
+  `<li><button data-age="${k}"><span class="n">${a[0]}</span><span class="s">${a[1]}</span><span class="m">${a[2]}</span></button></li>`).join('');
+function askAge() { $('#age-list').querySelectorAll('[data-age]').forEach(b => b.setAttribute('aria-current', b.dataset.age === age)); $('#age').showModal(); }
+$('#age-list').onclick = e => { const b = e.target.closest('[data-age]'); if (!b) return; $('#age').close(); setAge(b.dataset.age); };
+$('#age-skip').onclick = () => { localStorage.ageAsked = '1'; $('#age').close(); };
+$('#age-row').onclick = () => { $('#settings').close(); askAge(); };
+if (age) $('#age-now').textContent = AGES[age][1] + ' ' + AGES[age][0];
+setLifeLang(lifeLangFor(age || 'adult'));
+
+Promise.all([fetch('data/gita.json').then(r => r.json()), fetch('data/life.json').then(r => r.json()).catch(() => life)])
+  .then(([d, l]) => { data = d; life = l; return setLang(localStorage.lang || 'hi', true); }).then(() => render(data, true)).then(() => {
+  const q = new URLSearchParams(location.search).get('q');
+  const mood = new URLSearchParams(location.search).get('mood');   // ?mood=1 opens the picker; ?mood=anxious goes straight to a verse for it
+  if (mood !== null) { history.replaceState(null, '', location.pathname + location.hash); localStorage.moodAsked = dayKey(); openMood(); if (MOODS[mood]) showMood(mood); }
+  else if (q) { $('#open-search').click(); $('#q').value = q; $('#q').dispatchEvent(new Event('input')); }
+  // Ask the age once, unless the landing page already did.
+  else if (!age && !localStorage.ageAsked && !document.querySelector('dialog[open]')) { localStorage.ageAsked = '1'; askAge(); $('#age').addEventListener('close', () => setTimeout(maybeAskMood, 300), {once: true}); }
+  else maybeAskMood();
+});
+
+function card(verse) {
+  const [c, v, sa, tl, en] = verse, hi = trOf(verse);
+  const id = `v${c}-${v}`;
+  return `<article class="verse" id="${id}" data-c="${c}">
+    <div class="ref">Bhagavad Gita ${c}.${v}</div>
+    <div class="sa" lang="sa">${tapWords(sa)}</div>
+    <div class="tl">${tapWords(tl)}</div>
+    <div class="en"><span class="lang">English</span>${esc(en)}</div>
+    <div class="hi" lang="${lang}"><span class="lang">${LANGS[lang][0]}</span>${esc(hi)}</div>
+    ${lifeOf(c, v)}
+    <div class="actions">
+      <button data-act="words" aria-label="Word by word meaning">अ Words</button>
+      <button data-act="read" class="readbtn" aria-pressed="${prog.seen.includes(id)}" aria-label="Mark as read"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span class="off">Mark as read</span><span class="on">Read</span></button>
+      <button data-act="save" aria-pressed="${saved.has(id)}" aria-label="Like verse"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></button>
+      <button data-act="share" aria-label="Share verse">Share</button>
+    </div></article>`;
+}
+
+const chapterOf = el => (el.id.match(/\d+/) || [18])[0];  // the closing card (#end) belongs to chapter 18
+let chapterNow = 1;
+function setChapter(n) { chapterNow = +n; $('#chap-label').textContent = 'Ch ' + n; }
+$('#open-chapters').onclick = () => {
+  document.querySelectorAll('#chapter-list [data-chap]').forEach(b => b.setAttribute('aria-current', +b.dataset.chap === chapterNow));
+  $('#chapters').showModal();
+  const cur = $('#chapter-list [aria-current="true"]'); if (cur) cur.scrollIntoView({block: 'center'});
+};
+$('#chapter-list').onclick = e => { const b = e.target.closest('[data-chap]'); if (!b) return;
+  $('#chapters').close(); setChapter(b.dataset.chap); document.getElementById('c' + b.dataset.chap).scrollIntoView(); };
+
+$('#feed').onclick = e => {
+  const w = e.target.closest('.w'); if (w) return openWord(w);
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  if (b.dataset.act === 'support') return $('#support').showModal();
+  if (b.dataset.act === 'unlock') return openUnlock();
+  if (b.dataset.act === 'll') { localStorage.lifeLang = b.dataset.ll; return setLifeLang(b.dataset.ll); }
+  if (b.dataset.act === 'share-app') return shareApp();
+  if (b.dataset.act === 'restart') return document.getElementById('c1').scrollIntoView();
+  const id = b.closest('.verse').id, [c, v] = id.slice(1).split('-').map(Number);
+  const verse = data.verses.find(x => x[0] === c && x[1] === v);
+  if (b.dataset.act === 'read') {
+    const on = toggleRead(id); b.setAttribute('aria-pressed', on);
+  } else if (b.dataset.act === 'save') {
+    saved.has(id) ? saved.delete(id) : saved.add(id);
+    b.setAttribute('aria-pressed', saved.has(id));
+    localStorage.saved = JSON.stringify([...saved]);
+  } else if (b.dataset.act === 'share') {
+    const text = `${verse[2]}\n\n${verse[4]}\n— Bhagavad Gita ${c}.${v}`;
+    navigator.share ? navigator.share({text, url: location.origin + location.pathname + '#' + id}).catch(() => {})
+                    : navigator.clipboard.writeText(text).then(() => b.textContent = 'Copied');
+  } else if (b.dataset.act === 'words') {
+    $('#words-title').textContent = `Word by word, ${c}.${v}`;
+    $('#words-body').textContent = verse[6];
+    $('#words').showModal();
+  }
+};
+
+$('#open-saved').onclick = () => {
+  $('#saved-list').innerHTML = saved.size ? [...saved].reverse().map(id => { const [c, n] = id.slice(1).split('-'), v = verseByRef(c + '.' + n); if (!v) return '';
+    return `<div class="mv"><div class="ref">Bhagavad Gita ${c}.${n}</div><p class="en">${esc(v[4].replace(/^(Krishna|Arjuna|Sanjaya) said:\s*/, ''))}</p>
+      <div class="shelf-acts"><button data-go="${id}">Read it in the Gita</button></div></div>`; }).join('')
+    : '<p class="small">Tap ♡ under any verse to keep it here.</p>';
+  const kept = keptFeelings(); $('#saved-kept').hidden = !kept;
+  $('#saved-kept-list').innerHTML = kept;
+  openPage('saved');
+};
+$('#saved-kept-list').onclick = e => { const b = e.target.closest('[data-shelf]'); if (b) { openMood(); openShelf(b.dataset.shelf); } };
+function jump(e) {
+  const hit = e.target.closest('[data-go]'), g = hit && hit.dataset.go; if (!g) return;
+  const d = e.target.closest('dialog'); if (d && !d.classList.contains('page')) d.close(); closePages(); document.getElementById(g).scrollIntoView();
+}
+// --- Pages (Mood, Today, Saved): one at a time, opened from the tab bar, closed by Back, Escape or tapping their tab again.
+const PAGES = {mood: '#open-mood', progress: '#open-progress', saved: '#open-saved'};
+function openPage(id) {
+  Object.keys(PAGES).forEach(k => { if (k !== id && $('#' + k).open) $('#' + k).close(); $(PAGES[k]).removeAttribute('aria-current'); });
+  $('#open-read').removeAttribute('aria-current');
+  const d = $('#' + id); if (!d.open) { d.show(); d.querySelector('.page-body').scrollTop = 0; }
+  $(PAGES[id]).setAttribute('aria-current', 'page');
+}
+function closePages() { Object.keys(PAGES).forEach(k => { if ($('#' + k).open) $('#' + k).close(); $(PAGES[k]).removeAttribute('aria-current'); }); $('#open-read').setAttribute('aria-current', 'page'); }
+$('#open-read').onclick = closePages;
+document.querySelectorAll('dialog.page').forEach(d => {
+  d.addEventListener('click', e => { if (e.target.closest('[data-close]')) closePages(); });
+  d.addEventListener('close', () => { $(PAGES[d.id]).removeAttribute('aria-current'); if (!document.querySelector('dialog.page[open]')) $('#open-read').setAttribute('aria-current', 'page'); });
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector('dialog:not(.page)[open]')) closePages(); });
+$('#saved-list').onclick = $('#results').onclick = jump;
+
+// Search: a verse number like 2.47 jumps straight there; words match the English and Hindi meanings.
+$('#open-search').onclick = () => { $('#search').showModal(); $('#q').focus(); };
+$('#q').oninput = () => {
+  const q = $('#q').value.trim().toLowerCase(), ref = q.match(/^(\d{1,2})\s*[.:\s]\s*(\d{1,2})$/);
+  if (!ref && q.length < 2) return $('#results').innerHTML = '';
+  const hits = data.verses.filter(v => ref ? v[0] === +ref[1] && v[1] === +ref[2] : (v[4] + ' ' + trOf(v)).toLowerCase().includes(q));
+  const snip = v => { const t = !v[4].toLowerCase().includes(q) && trOf(v).toLowerCase().includes(q) ? trOf(v) : v[4];  // show the language that matched
+    const at = Math.max(0, t.toLowerCase().indexOf(q) - 30), i = at && t.lastIndexOf(' ', at) + 1;  // start on a whole word
+    return (i ? '…' : '') + t.slice(i, i + 110) + (t.length > i + 110 ? '…' : ''); };
+  $('#results').innerHTML = hits.length
+    ? hits.slice(0, 40).map(v => `<button data-go="v${v[0]}-${v[1]}"><b>${v[0]}.${v[1]}</b>${esc(snip(v))}</button>`).join('') +
+      (hits.length > 40 ? `<p class="small">Showing 40 of ${hits.length}. Add another word to narrow it down.</p>` : '')
+    : '<p class="small">No verse matches that. Try a simpler word.</p>';
+};
+
+$('#open-settings').onclick = () => $('#settings').showModal();
+
+// The Rs 101 unlock. A browser never learns whether a UPI payment went through, so after the UPI app (or the QR)
+// the reader confirms it themselves; each unlock is logged by functions/api/unlock.js to compare with payments received.
+function openUnlock() {
+  $('#unlock').classList.toggle('phone', $('#upi-box').classList.contains('phone'));
+  $('#unlock-pay').href = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(UPI_NAME)}&cu=INR&am=101.00&tn=${encodeURIComponent('Gita Scroll unlock')}`;
+  $('#unlock-confirm').hidden = true; $('#unlock').showModal();
+}
+let payStarted = false;
+$('#unlock-pay').addEventListener('click', () => { payStarted = true; });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && payStarted && $('#unlock').open) $('#unlock-confirm').hidden = false; });
+$('#unlock-paid').onclick = () => { $('#unlock-confirm').hidden = false; };
+$('#unlock-no').onclick = () => { payStarted = false; $('#unlock-confirm').hidden = true; };
+$('#unlock-yes').onclick = () => {
+  unlocked = true; localStorage.lifeUnlocked = '1'; payStarted = false;
+  fetch('/api/unlock', {method: 'POST', keepalive: true}).catch(() => {});
+  $('#unlock').close(); render(data); toast('Unlocked. Thank you for supporting Gita Scroll!');
+};
+
+// Support: fill one or both. Leave '' to hide that option; with both empty the ☕ button stays hidden.
+const UPI_ID = 'pprateek936@oksbi', UPI_NAME = 'Prateek Patel';  // name must match the UPI account, or some apps warn the payer
+// GPay, PhonePe and Paytm often refuse upi:// links to a personal UPI ID ("bank limit exceeded"), so copying the ID comes first.
+// With a business (merchant) UPI ID, set this to true: the direct Pay button goes back on top.
+const UPI_MERCHANT = false;
+function copyAndShow(steps, btn, label) {
+  const done = () => { $(steps).hidden = false; btn.textContent = 'UPI ID copied. Now pay it in your UPI app'; setTimeout(() => btn.textContent = label(), 4000); };
+  (navigator.clipboard ? navigator.clipboard.writeText(UPI_ID) : Promise.reject()).then(done, () => { $(steps).hidden = false; });
+}
+const COFFEE_URL = 'https://buymeacoffee.com/PrateekP';
+if (UPI_ID || COFFEE_URL) {
+  $('#open-support').hidden = false;
+  $('#open-support').onclick = () => $('#support').showModal();
+  if (UPI_ID) { $('#upi-box').hidden = false;
+    $('#upi-box').classList.toggle('phone', /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)); $('#upi-id').textContent = 'UPI ID: ' + UPI_ID; upiLink(); }
+  if (COFFEE_URL) { $('#give-link').href = COFFEE_URL; $('#bmc-box').hidden = false; }
+}
+// The UPI link carries the chosen amount and a short form of the note (UPI notes are cut at about 50 letters).
+function upiLink() {
+  const am = (document.querySelector('[name=amt]:checked') || {}).value || '';
+  const name = $('#note-name').value.trim(), msg = $('#note-msg').value.trim();
+  const tn = ((name ? name + ': ' : '') + msg || 'Gita Scroll').replace(/\s+/g, ' ').slice(0, 50);
+  $('#give-upi').href = `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(UPI_NAME)}&cu=INR` + (am ? `&am=${am}.00` : '') + `&tn=${encodeURIComponent(tn)}`;
+  $('#give-upi').textContent = UPI_MERCHANT ? (am ? `Pay ₹${am} with UPI` : 'Pay with UPI') : 'Or try paying directly';
+  $('#upi-copy-pay').textContent = am ? `Copy UPI ID and pay ₹${am}` : 'Copy UPI ID and pay';
+  $('#upi-amt-step').textContent = am ? '₹' + am : 'the amount you choose';
+  $('#send-note').disabled = !msg;
+}
+$('#upi-box').addEventListener('input', upiLink);
+$('#upi-box').addEventListener('change', upiLink);
+$('#upi-copy-pay').onclick = e => { copyAndShow('#upi-steps', e.currentTarget, () => { const am = (document.querySelector('[name=amt]:checked') || {}).value; return am ? `Copy UPI ID and pay ₹${am}` : 'Copy UPI ID and pay'; }); sendNote(true); };
+$('#unlock-copy-pay').onclick = e => copyAndShow('#unlock-steps', e.currentTarget, () => 'Copy UPI ID and pay ₹101');
+if (UPI_MERCHANT) {   // direct links work for merchant IDs: make them the main button again
+  $('#give-upi').classList.add('primary'); $('#upi-copy-pay').classList.remove('primary'); $('#upi-copy-pay').before($('#give-upi'));
+  $('#unlock-pay').classList.add('primary'); $('#unlock-pay').textContent = 'Pay ₹101 with UPI'; $('#unlock-copy-pay').classList.remove('primary'); $('#unlock-copy-pay').before($('#unlock-pay'));
+  $('#upi-help').hidden = true;
+}
+$('#copy-upi').onclick = () => navigator.clipboard.writeText(UPI_ID).then(() => { $('#copy-upi').textContent = 'Copied'; }).catch(() => {});
+// --- Feedback from the Display sheet (functions/api/feedback.js). The current verse and language go along, to help with bug reports.
+let fbKind = 'idea';
+$('#fb-row').onclick = () => { const f = $('#fb-form'), open = f.hidden; f.hidden = !open; $('#fb-row').setAttribute('aria-expanded', open); if (open) { $('#fb-msg').focus(); f.scrollIntoView({block: 'nearest'}); } };
+$('#fb-form .fb-kinds').onclick = e => { const b = e.target.closest('[data-kind]'); if (!b) return; fbKind = b.dataset.kind;
+  document.querySelectorAll('#fb-form [data-kind]').forEach(x => x.setAttribute('aria-pressed', x === b)); };
+$('#fb-form').onsubmit = async e => {
+  e.preventDefault();
+  const msg = $('#fb-msg').value.trim(); if (!msg) return $('#fb-msg').focus();
+  const btn = $('#fb-form .fb-send'); btn.disabled = true; $('#fb-status').textContent = 'Sending…';
+  try {
+    const r = await fetch('/api/feedback', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({kind: fbKind, msg, contact: $('#fb-contact').value.trim(), verse: (localStorage.last || '').replace(/^v/, '').replace('-', '.'), lang, web: $('#fb-web').value})});
+    if (!r.ok) throw new Error(r.status);
+    $('#fb-msg').value = ''; $('#fb-contact').value = '';
+    $('#fb-status').textContent = 'Thank you. Your feedback was sent.';
+  } catch (err) {
+    $('#fb-status').textContent = navigator.onLine ? 'Could not send right now. Please try again in a moment.' : 'You are offline. Connect to the internet and try again.';
+  }
+  btn.disabled = false;
+};
+
+// The full note is also saved for the maker (functions/api/note.js): on Pay (quietly) or with Send my note.
+// Each note has its own id, so sending an edited note replaces the earlier one instead of adding a copy.
+let noteSent = '', noteId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+async function sendNote(quiet) {
+  const name = $('#note-name').value.trim(), msg = $('#note-msg').value.trim();
+  const am = (document.querySelector('[name=amt]:checked') || {}).value || '';
+  const body = JSON.stringify({cid: noteId, name, msg, amount: am});
+  if (!msg || body === noteSent || $('#note-web').value) return;
+  if (quiet && navigator.sendBeacon && navigator.sendBeacon('/api/note', new Blob([body], {type: 'application/json'}))) { noteSent = body; return; }
+  $('#note-status').textContent = 'Sending…';
+  try {
+    const r = await fetch('/api/note', {method: 'POST', headers: {'Content-Type': 'application/json'}, body});
+    if (!r.ok) throw 0;
+    noteSent = body; $('#note-status').textContent = 'Thank you. Your note reached the maker.';
+  } catch (err) { $('#note-status').textContent = 'Could not send the note. Check your connection and try again.'; }
+}
+$('#send-note').onclick = () => sendNote(false);
+$('#give-upi').addEventListener('click', () => {
+  sendNote(true);
+  if (!$('#upi-box').classList.contains('phone')) $('#upi-help').textContent = 'This computer has no UPI app. Scan the QR below with your phone, or open Gita Scroll on your phone and tap Pay there.';
+  setTimeout(() => { $('#upi-help').hidden = false; }, 1500);
+});
+document.querySelectorAll('[data-pref]').forEach(cb => {
+  const k = cb.dataset.pref;
+  cb.checked = localStorage['show_' + k] !== '0';
+  document.body.classList.toggle('no-' + k, !cb.checked);
+  cb.onchange = () => { localStorage['show_' + k] = cb.checked ? '1' : '0'; document.body.classList.toggle('no-' + k, !cb.checked); };
+});
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+
+// --- Install: Android/desktop Chrome gives a real prompt; iPhone Safari has none, so we show the steps instead.
+const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (/macintosh/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const platform = isIOS ? 'ios' : /android/i.test(navigator.userAgent) ? 'android' : 'desktop';
+let installPrompt = null, versesSeen = 0;
+// Everyone who hasn't installed gets the offer: a one-tap prompt where the browser allows it, steps everywhere else
+// (links opened inside WhatsApp or Instagram never get the browser's own prompt).
+const canInstall = () => !installed;
+function showInstall() {
+  $('#install-row').hidden = !canInstall();
+  // Offer the bar after 3 verses; "not now" waits a week before asking again.
+  $('#install-bar').hidden = !(canInstall() && versesSeen >= 3 && Date.now() > (+localStorage.installAfter || 0) && $('#hint').hidden && $('#nudge').hidden);
+}
+async function install() {
+  if (installPrompt) { installPrompt.prompt(); const {outcome} = await installPrompt.userChoice; if (outcome === 'accepted') installPrompt = null; }
+  else {
+    document.querySelectorAll('#install-help [data-for]').forEach(ol => ol.hidden = ol.dataset.for !== platform);
+    $('#install-help').showModal();
+  }
+  localStorage.installAfter = Date.now() + 7 * 864e5; showInstall();
+}
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; showInstall(); });
+addEventListener('appinstalled', () => { installPrompt = null; localStorage.installAfter = Date.now() + 3650 * 864e5; showInstall(); });
+$('#install-go').onclick = $('#install-row').onclick = install;
+$('#install-later').onclick = () => { localStorage.installAfter = Date.now() + 7 * 864e5; showInstall(); };
+
+// --- Share the whole app: the phone's share sheet where there is one, otherwise copy the link.
+const APP_URL = location.origin + '/';
+function toast(msg) { $('#toast').textContent = msg; $('#toast').hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => $('#toast').hidden = true, 2500); }
+async function shareApp() {
+  const text = 'Read the Bhagavad Gita one verse at a time, in Sanskrit with simple Hindi and English. Free, no sign-up.';
+  if (navigator.share) return navigator.share({title: 'Gita Scroll', text, url: APP_URL}).catch(() => {});
+  try { await navigator.clipboard.writeText(text + ' ' + APP_URL); toast('Link copied. Paste it in WhatsApp or anywhere.'); }
+  catch (err) { toast(APP_URL); }
+}
+$('#share-app').onclick = $('#share-row').onclick = $('#help-share').onclick = shareApp;
+
+// --- First visit only: a quiet "swipe up" hint that leaves as soon as the reader scrolls.
+if (!localStorage.hintSeen) {
+  $('#hint').hidden = false;
+  $('#feed').addEventListener('scroll', () => { $('#hint').hidden = true; localStorage.hintSeen = '1'; showInstall(); }, {once: true});
+}
+showInstall();
+
+// --- A gentle support reminder: only for regular readers, at most once every 2 weeks, never over other prompts.
+const DAY = 864e5;
+function maybeNudge() {
+  if (!(UPI_ID || COFFEE_URL) || +localStorage.read < 25 || Date.now() < (+localStorage.nudgeAfter || 0)) return;
+  if (!$('#hint').hidden || !$('#install-bar').hidden || versesSeen < 3 && !installed || document.querySelector('dialog[open]')) return;
+  localStorage.nudgeAfter = Date.now() + 14 * DAY;  // shown once; ignoring it also waits two weeks
+  $('#nudge').hidden = false;
+}
+$('#nudge-later').onclick = () => $('#nudge').hidden = true;
+$('#nudge-go').onclick = () => { $('#nudge').hidden = true; localStorage.nudgeAfter = Date.now() + 90 * DAY; $('#support').showModal(); };
+// --- Daily progress. A verse counts when the reader marks it as read.
+// localStorage.progress = {goal, seen: [ids ever read], day: 'YYYY-MM-DD', today: [ids read today], hist: {day: count}, best}
+const dayKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+// Saved progress is merged over the defaults, so a missing field never stops the reader from loading.
+let prog = {goal: 5, seen: [], day: dayKey(), today: [], hist: {}, best: 0, ...(() => { try { return JSON.parse(localStorage.progress) || {}; } catch (e) { return {}; } })()};
+function rollDay() {
+  const k = dayKey(); if (prog.day === k) return;
+  if (prog.today.length) prog.hist[prog.day] = prog.today.length;
+  prog.day = k; prog.today = [];
+  const keys = Object.keys(prog.hist).sort(); while (keys.length > 400) delete prog.hist[keys.shift()];  // keep about a year
+}
+const saveProg = () => localStorage.progress = JSON.stringify(prog);
+const countOn = k => k === prog.day ? prog.today.length : (prog.hist[k] || 0);
+function streak() {  // days in a row with at least one verse, ending today (or yesterday, if today has none yet)
+  const d = new Date(); if (!countOn(dayKey(d))) d.setDate(d.getDate() - 1);
+  let n = 0; while (countOn(dayKey(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+// A verse counts only when the reader taps Mark as read. Tapping it again takes it back.
+function toggleRead(id) {
+  rollDay();
+  const on = !prog.seen.includes(id), before = prog.today.length;
+  if (on) {
+    prog.seen.push(id); if (!prog.today.includes(id)) prog.today.push(id);
+    prog.best = Math.max(prog.best || 0, streak());
+    toast(before < prog.goal && prog.today.length === prog.goal ? `Today's goal done: ${prog.goal} verses. ${streak()} day streak.` : `${prog.today.length} of ${prog.goal} read today`);
+  } else { prog.seen = prog.seen.filter(x => x !== id); prog.today = prog.today.filter(x => x !== id); }
+  saveProg(); drawRing(); return on;
+}
+function drawRing() {
+  rollDay();
+  const f = Math.min(1, prog.today.length / prog.goal);
+  $('#tab-ring').style.strokeDashoffset = 62.83 * (1 - f);
+  $('#open-progress').setAttribute('aria-label', `Today: ${prog.today.length} of ${prog.goal} verses`);
+}
+function openProgress() {
+  rollDay();
+  const n = prog.today.length, g = prog.goal, s = streak();
+  $('#big-ring').style.strokeDashoffset = 301.6 * (1 - Math.min(1, n / g));
+  $('#ring-num').innerHTML = `${n}<small>of ${g}</small>`;
+  $('#prog-head').textContent = n >= g ? 'Today’s goal is done' : n ? 'Keep going' : 'Start today’s reading';
+  $('#prog-line').textContent = n >= g ? `You read ${n} verses today. Come back tomorrow to keep your streak.`
+    : `${g - n} more verse${g - n === 1 ? '' : 's'} to reach today’s goal.` + (s && !n ? ` Read one today to keep your ${s} day streak.` : '');
+  $('#st-streak').textContent = s; $('#st-best').textContent = Math.max(prog.best || 0, s); $('#st-total').textContent = prog.seen.length;
+  const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d; });
+  const top = Math.max(g, ...days.map(d => countOn(dayKey(d))));
+  $('#week').innerHTML = days.map((d, i) => { const c = countOn(dayKey(d));
+    return `<div class="${i === 6 ? 'today' : ''}" title="${c} verses"><span>${c || ''}</span><i class="${c >= g ? 'met' : ''}" style="height:${Math.round(c / top * 64)}px"></i>${i === 6 ? 'Today' : d.toLocaleDateString('en', {weekday: 'short'}).slice(0, 2)}</div>`; }).join('');
+  $('#goals').innerHTML = [3, 5, 10, 20].map(x => `<button data-goal="${x}" aria-pressed="${x === g}">${x} a day</button>`).join('');
+  const seen = new Set(prog.seen);
+  $('#chap-bars').innerHTML = data ? data.chapters.map(c => { const r = data.verses.filter(v => v[0] === c.n && seen.has(`v${c.n}-${v[1]}`)).length;
+    return `<button data-chap-go="${c.n}" aria-label="Chapter ${c.n}: ${r} of ${c.count} read">Ch ${c.n}<s><i style="width:${Math.round(r / c.count * 100)}%"></i></s></button>`; }).join('') : '';
+  openPage('progress');
+}
+$('#open-progress').onclick = openProgress;
+$('#goals').onclick = e => { const b = e.target.closest('[data-goal]'); if (!b) return; prog.goal = +b.dataset.goal; saveProg(); drawRing(); openProgress(); };
+$('#chap-bars').onclick = e => { const b = e.target.closest('[data-chap-go]'); if (!b) return; $('#progress').close(); setChapter(b.dataset.chapGo); document.getElementById('c' + b.dataset.chapGo).scrollIntoView(); };
+drawRing();
+
+// --- Mood: asked once a day when the reader opens the app, and any time from the Mood tab.
+// Each feeling has a set of verses that speak to it; one is drawn at random, and the set is used up before any verse comes back.
+const MOODS = {
+  anxious: {name: 'Anxious', hi: 'चिंतित', c: '#f2c14e', title: 'For when you feel anxious', line: 'Worry pulls the mind into a future that has not come. This brings it back to what is in your hands today.',
+    v: ['2.47', '2.48', '2.14', '2.40', '2.50', '2.56', '2.70', '3.19', '5.10', '5.12', '6.26', '6.35', '6.40', '9.22', '12.15', '18.58', '18.66']},
+  sad: {name: 'Sad', hi: 'उदास', c: '#8db4e2', title: 'For when you feel sad', line: 'Krishna’s first words to a grieving Arjuna: what hurts now will pass, and what you truly are cannot be lost.',
+    v: ['2.11', '2.13', '2.14', '2.15', '2.20', '2.22', '2.23', '2.25', '2.27', '2.28', '2.30', '5.20', '9.31', '18.54']},
+  angry: {name: 'Angry', hi: 'गुस्सा', c: '#e8735a', title: 'For when you feel angry', line: 'The Gita traces anger back to its root, so you can see it coming and let it go before it costs you.',
+    v: ['2.56', '2.62', '2.63', '2.64', '2.71', '3.37', '3.41', '3.43', '5.23', '5.26', '12.13', '12.15', '16.21']},
+  confused: {name: 'Confused', hi: 'उलझन', c: '#b79cdb', title: 'For when you cannot decide', line: 'The whole Gita begins with a man who did not know what to do. Here is what he was told.',
+    v: ['2.7', '2.41', '2.47', '2.50', '3.8', '3.35', '4.16', '4.34', '4.38', '4.42', '10.10', '18.47', '18.63', '18.73']},
+  low: {name: 'Unmotivated', hi: 'आलस, थकान', c: '#a9b78f', title: 'For when you have no energy', line: 'Small, steady action is better than waiting to feel ready. You can be your own friend today.',
+    v: ['2.3', '2.40', '2.48', '3.8', '3.19', '3.20', '4.42', '6.5', '6.6', '6.17', '6.40', '18.46', '18.48']},
+  lonely: {name: 'Lonely', hi: 'अकेला', c: '#79b4aa', title: 'For when you feel alone', line: 'You are never outside of God’s sight. The Gita says it plainly.',
+    v: ['9.29', '6.30', '18.61', '5.29', '9.22', '9.18', '6.29', '10.20', '13.28', '15.15', '12.20', '18.65', '18.66', '9.26']},
+  happy: {name: 'Happy', hi: 'खुश', c: '#f5a25d', title: 'For a happy, grateful heart', line: 'Joy is a good time to remember where it comes from, and to share it. Here is what the Gita says about lasting happiness.',
+    v: ['9.26', '9.27', '5.21', '5.24', '6.20', '6.21', '6.32', '10.9', '18.37', '3.11', '3.13', '4.22', '2.55', '18.78']},
+  peaceful: {name: 'Peaceful', hi: 'शांत', c: '#d9a7c7', title: 'For a calm heart', line: 'Hold on to this feeling. Here is how to keep it.',
+    v: ['2.64', '2.65', '2.66', '2.70', '2.71', '4.39', '5.29', '6.27', '6.29', '12.13', '13.28', '17.16', '18.54']},
+  other: {name: 'Something else', hi: '', c: '#c9b49a', hide: true, title: 'For what you are going through', line: ''},
+};
+// Faces drawn for this app: one round face per feeling, in its own colour (48 x 48).
+const FACE = {
+  anxious: '<path class="l" d="M13 17.5l6.5-3M35 17.5l-6.5-3"/><circle class="d" cx="18" cy="22.5" r="2.2"/><circle class="d" cx="30" cy="22.5" r="2.2"/><path class="l" d="M15.5 33.5q2.1-2.2 4.2 0t4.2 0 4.2 0 4.2 0"/><path class="x" d="M38.5 8.5c2 3 3 4.6 3 6.2a3 3 0 0 1-6 0c0-1.6 1-3.2 3-6.2z" style="fill:#5d9ad6;opacity:1"/>',
+  sad: '<path class="l" d="M13.5 18l6.5-3.2M34.5 18L28 14.8"/><path class="l" d="M15.5 23.5q2.5 2 5 0M27.5 23.5q2.5 2 5 0"/><path class="l" d="M17 35q7-6 14 0"/><path class="x" d="M17 26.5c1.4 2.2 2.2 3.4 2.2 4.6a2.2 2.2 0 0 1-4.4 0c0-1.2.8-2.4 2.2-4.6z" style="fill:#4f8fd0;opacity:1"/>',
+  angry: '<path class="l" d="M13 15l7.5 4.2M35 15l-7.5 4.2"/><circle class="d" cx="19" cy="23.5" r="2.2"/><circle class="d" cx="29" cy="23.5" r="2.2"/><path class="l" d="M17 34.5q7-4.5 14 0"/>',
+  confused: '<path class="l" d="M13.5 18.5h6.5M28 15.5l6.5 2"/><circle class="d" cx="17.5" cy="23" r="2.2"/><circle class="d" cx="30.5" cy="23" r="2.2"/><path class="l" d="M17 33.5q3.5-3 7 0t7 0"/>',
+  low: '<path class="l" d="M14 23.5q3.5 2.6 7 0M27 23.5q3.5 2.6 7 0"/><path class="l" d="M18.5 33h11"/><path class="l" d="M35 6.5h5l-5 5h5" style="stroke-width:2"/>',
+  lonely: '<circle class="d" cx="17.5" cy="24.5" r="2.2"/><circle class="d" cx="27.5" cy="24.5" r="2.2"/><path class="l" d="M14 19l6-1.6M31 17.4l6 1.6"/><path class="l" d="M19.5 34q3.5-2.6 7 0"/>',
+  happy: '<path class="l" d="M14 23q3.5-4.2 7 0M27 23q3.5-4.2 7 0"/><path class="d" d="M15 28.5h18q-1.2 9.5-9 9.5t-9-9.5z"/><path d="M19 34.6q5 3 10 0" fill="#e2574c"/>',
+  peaceful: '<path class="l" d="M14 22.5q3.5 3.4 7 0M27 22.5q3.5 3.4 7 0"/><path class="l" d="M18 31q6 4.5 12 0"/><circle cx="13" cy="29" r="2.6" fill="#e98aa8" opacity=".55"/><circle cx="35" cy="29" r="2.6" fill="#e98aa8" opacity=".55"/>',
+  other: '<circle class="d" cx="18" cy="22.5" r="2.2"/><circle class="d" cx="30" cy="22.5" r="2.2"/><path class="l" d="M18.5 33h11"/>',
+};
+// A feeling the reader typed is kept under their own words: key "c:<words>".
+const moodInfo = k => MOODS[k] || (k && k.startsWith('c:') ? {name: k.slice(2), c: '#c9b49a', custom: true, title: `For “${k.slice(2)}”`, line: 'Verses that speak to what you described.'} : MOODS.other);
+const feelName = k => { const m = moodInfo(k); return m.custom ? `“${m.name}”` : m.name.toLowerCase(); };
+const face = k => { const m = moodInfo(k); return `<svg class="face" viewBox="0 0 48 48" aria-hidden="true" style="--c:${m.c}"><circle class="f" cx="24" cy="24" r="21"/>${FACE[k] || FACE.other}</svg>`; };
+// Words people type, in English and Hindi, mapped to a feeling.
+const MOOD_WORDS = {
+  anxious: 'anxi worr stress fear scare afraid nervous panic tense exam interview future overthink चिंता डर तनाव घबरा परेशान फिक्र टेंशन',
+  sad: 'sad cry grief griev loss lost someone died death miss heartbreak break up breakup hurt depress down unhappy melanchol gloom sorrow heavy empty numb दुख दुःख उदास रोना मौत टूट',
+  angry: 'angr anger mad rage furious irritat annoy hate frustrat jealous गुस्सा क्रोध नफरत चिढ़ जलन',
+  confused: 'confus decid decision choice choose doubt unsure stuck lost direction career which उलझन दुविधा फैसला समझ नहीं',
+  low: 'tired lazy unmotivat motivat energy procrastinat bored exhaust burn give up hopeless weak थक आलस हिम्मत कमजोर बोर',
+  lonely: 'lone alone nobody no one isolat left out ignored friendless अकेल कोई नहीं',
+  happy: 'happy joy grate thank blessed excit proud cheer glad delight good great खुश आनंद आभार धन्य',
+  peaceful: 'peace calm content relax serene शांत सुकून',
+};
+const verseByRef = r => { const [c, v] = r.split('.').map(Number); return data && data.verses.find(x => x[0] === c && x[1] === v); };
+const plainEn = v => v[4].replace(/^(Krishna|Arjuna|Sanjaya) said:\s*/, '');
+// Verses kept for a feeling: localStorage.moodKept = {anxious: ['2.47', ...], ...}
+let moodKept = (() => { try { return JSON.parse(localStorage.moodKept) || {}; } catch (e) { return {}; } })();
+const saveKept = () => localStorage.moodKept = JSON.stringify(moodKept);
+const keptFeelings = () => [...new Set([...Object.keys(MOODS), ...Object.keys(moodKept)])].filter(k => (moodKept[k] || []).length).map(k =>
+  `<button type="button" data-shelf="${esc(k)}" style="--c:${moodInfo(k).c}">${face(k)}<span><b>${esc(moodInfo(k).custom ? '“' + moodInfo(k).name + '”' : moodInfo(k).name)}</b> · ${moodKept[k].length} verse${moodKept[k].length === 1 ? '' : 's'}</span></button>`).join('');
+
+let moodPool = [], moodBag = [], moodShown = '', moodKey = '';
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function pickMoodVerse() {
+  if (!moodBag.length) { moodBag = shuffle(moodPool.slice()); if (moodBag.length > 1 && moodBag[0] === moodShown) moodBag.push(moodBag.shift()); }
+  const ref = moodBag.shift(), v = verseByRef(ref); if (!v) return;
+  moodShown = ref;
+  $('#mood-verses').innerHTML = `<div class="mv"><div class="ref"><span>Bhagavad Gita ${ref}</span><span>${moodPool.length - moodBag.length} of ${moodPool.length}</span></div>
+    <p class="sa" lang="sa">${esc(v[2])}</p><p class="en">${esc(plainEn(v))}</p><p class="t" lang="${lang}">${esc(trOf(v))}</p></div>`;
+  $('#mood-next').hidden = moodPool.length < 2;
+  $('#mood-read').dataset.go = 'v' + ref.replace('.', '-');
+  drawKeep();
+}
+function drawKeep() {
+  const on = (moodKept[moodKey] || []).includes(moodShown);
+  $('#mood-keep').setAttribute('aria-pressed', on);
+  $('#mood-keep-t').textContent = on ? 'Kept' : 'Keep it';
+  $('#mood-keep').setAttribute('aria-label', on ? `Kept in your verses for ${feelName(moodKey)}` : `Keep this verse for ${feelName(moodKey)}`);
+  const n = (moodKept[moodKey] || []).length;
+  $('#mood-shelf-open').hidden = !n; $('#mood-shelf-open').textContent = `Your verses for ${feelName(moodKey)} (${n})`;
+}
+function setMoodColour(k) { $('#mood').style.setProperty('--m', moodInfo(k).c); }
+function showView(id) { ['#mood-pick', '#mood-out', '#mood-shelf'].forEach(x => $(x).hidden = x !== id); $('#mood-back').hidden = id === '#mood-pick'; $('#mood .page-body').scrollTop = 0; }
+function showMood(key, typed) {
+  let m = MOODS[key], refs = m && m.v ? m.v.slice() : [];
+  if (typed) {
+    const words = typed.toLowerCase().split(/[^\p{L}\p{M}]+/u).filter(w => w.length > 3);
+    const score = v => words.reduce((n, w) => n + ((v[4] + ' ' + trOf(v)).toLowerCase().includes(w) ? 1 : 0), 0);
+    const hits = data.verses.map(v => [score(v), v]).filter(x => x[0]).sort((a, b) => b[0] - a[0]).slice(0, 12).map(x => x[1][0] + '.' + x[1][1]);
+    refs = [...new Set([...refs, ...hits])];
+    if (!refs.length) refs = ['2.47', '6.5', '18.66', '2.14', '2.40', '6.40', '9.22', '12.15'];
+    key = 'c:' + typed.trim().replace(/\s+/g, ' ').slice(0, 40); m = moodInfo(key);
+  }
+  m = moodInfo(key); moodKey = key; setMoodColour(key);
+  $('#mood-face').innerHTML = face(key);
+  $('#mood-title').textContent = m.title;
+  $('#mood-line').textContent = m.line;
+  moodPool = refs.filter(verseByRef); moodBag = []; moodShown = ''; pickMoodVerse();
+  showView('#mood-out');
+  localStorage.moodLast = JSON.stringify({day: dayKey(), mood: key});
+}
+function openShelf(k) {
+  const m = moodInfo(k), refs = (moodKept[k] || []).slice().reverse();
+  moodKey = k; setMoodColour(k);
+  $('#shelf-face').innerHTML = face(k);
+  $('#shelf-title').textContent = m.custom ? m.title : `When you feel ${m.name.toLowerCase()}`;
+  $('#shelf-line').textContent = refs.length ? `${refs.length} verse${refs.length === 1 ? '' : 's'} you kept for this feeling.` : 'Nothing kept here yet.';
+  $('#shelf-list').innerHTML = refs.map(r => { const v = verseByRef(r); if (!v) return '';
+    return `<div class="mv"><div class="ref"><span>Bhagavad Gita ${r}</span></div><p class="en">${esc(plainEn(v))}</p><p class="t" lang="${lang}">${esc(trOf(v))}</p>
+      <div class="shelf-acts"><button data-go="v${r.replace('.', '-')}">Read it in the Gita</button><button class="rm" data-rm="${r}">Remove</button></div></div>`; }).join('');
+  $('#shelf-more').hidden = !(m.custom || m.v);
+  showView('#mood-shelf');
+}
+function openMood() {
+  const h = new Date().getHours();
+  $('#mood-hello').textContent = h < 5 ? 'Still awake?' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  $('#mood-list').innerHTML = Object.entries(MOODS).filter(([, m]) => !m.hide).map(([k, m]) =>
+    `<button data-mood="${k}" style="--c:${m.c}">${face(k)}<span class="n"><b>${m.name}</b><small lang="hi">${m.hi}</small></span></button>`).join('');
+  const kept = keptFeelings(); $('#kept-sec').hidden = !kept; $('#kept-list').innerHTML = kept;
+  $('#mood-text').value = ''; setMoodColour('');
+  showView('#mood-pick');
+  openPage('mood');
+}
+$('#open-mood').onclick = openMood;   // tapping Mood again goes back to the list of feelings
+$('#mood-list').onclick = e => { const b = e.target.closest('[data-mood]'); if (b) showMood(b.dataset.mood); };
+$('#kept-list').onclick = e => { const b = e.target.closest('[data-shelf]'); if (b) openShelf(b.dataset.shelf); };
+$('#mood-form').onsubmit = e => {
+  e.preventDefault(); const t = $('#mood-text').value.trim(); if (!t) return $('#mood-text').focus();
+  const low = t.toLowerCase(), key = Object.keys(MOOD_WORDS).find(k => MOOD_WORDS[k].split(' ').some(w => low.includes(w)));
+  showMood(key, t);   // kept under the reader's own words; a matching feeling lends its verses
+};
+$('#mood-keep').onclick = () => {
+  const list = moodKept[moodKey] = moodKept[moodKey] || [], i = list.indexOf(moodShown);
+  if (i < 0) { list.push(moodShown); toast(`Kept in your verses for ${feelName(moodKey)}. Find them under Mood.`); } else list.splice(i, 1);
+  if (!list.length) delete moodKept[moodKey];
+  saveKept(); drawKeep();
+};
+$('#mood-shelf-open').onclick = () => openShelf(moodKey);
+$('#shelf-list').onclick = e => {
+  const rm = e.target.closest('[data-rm]');
+  if (rm) { moodKept[moodKey] = (moodKept[moodKey] || []).filter(r => r !== rm.dataset.rm); if (!moodKept[moodKey].length) delete moodKept[moodKey]; saveKept(); return openShelf(moodKey); }
+  jump(e);
+};
+$('#shelf-more').onclick = () => moodInfo(moodKey).custom ? showMood(null, moodInfo(moodKey).name) : showMood(moodKey);
+$('#shelf-back').onclick = openMood;
+$('#mood-again').onclick = openMood;
+$('#mood-back').onclick = openMood;
+$('#mood-next').onclick = pickMoodVerse;
+$('#mood-skip').onclick = closePages;
+$('#mood-read').onclick = jump;
+// Once a day, on opening the app (not when arriving on a shared verse or search, and never over another sheet).
+function maybeAskMood() {
+  if (localStorage.moodAsked === dayKey() || location.hash || location.search || document.querySelector('dialog[open]')) return;
+  localStorage.moodAsked = dayKey(); openMood();
+}
+// --- Tap a word. Each verse carries word-by-word notes ("katham—how; bhīṣhmam—Bheeshma; ..."). A tapped word, in Devanagari
+// or in the transliteration, is reduced to a rough sound skeleton and matched against the notes, so compounds and sandhi
+// still find their parts.
+function tapWords(text) {
+  return text.split(/(\s+)/).map(t => /[\p{L}\p{M}]/u.test(t) ? `<span class="w">${esc(t)}</span>` : esc(t)).join('');
+}
+const DV_C = {क:'k',ख:'kh',ग:'g',घ:'gh',ङ:'ṅ',च:'ch',छ:'chh',ज:'j',झ:'jh',ञ:'ñ',ट:'ṭ',ठ:'ṭh',ड:'ḍ',ढ:'ḍh',ण:'ṇ',त:'t',थ:'th',द:'d',ध:'dh',न:'n',
+  प:'p',फ:'ph',ब:'b',भ:'bh',म:'m',य:'y',र:'r',ल:'l',व:'v',श:'śh',ष:'ṣh',स:'s',ह:'h',ळ:'ḷ'};
+const DV_V = {अ:'a',आ:'ā',इ:'i',ई:'ī',उ:'u',ऊ:'ū',ऋ:'ṛi',ॠ:'ṝ',ए:'e',ऐ:'ai',ओ:'o',औ:'au'};
+const DV_M = {'ा':'ā','ि':'i','ी':'ī','ु':'u','ू':'ū','ृ':'ṛi','ॄ':'ṝ','े':'e','ै':'ai','ो':'o','ौ':'au'};
+function roman(dv) {   // Devanagari to the transliteration style used in the data
+  let out = '';
+  for (let i = 0; i < dv.length; i++) {
+    const ch = dv[i], nx = dv[i + 1];
+    if (DV_C[ch]) { out += DV_C[ch]; if (nx === '्') i++; else if (DV_M[nx]) { out += DV_M[nx]; i++; } else out += 'a'; }
+    else if (DV_V[ch]) out += DV_V[ch];
+    else if (ch === 'ं') out += 'ṁ'; else if (ch === 'ः') out += 'ḥ'; else if (ch === 'ँ') out += 'ṁ';
+    else if (ch === 'ऽ') out += 'a';
+  }
+  return out;
+}
+const skel = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z]/g, '')
+  .replace(/h/g, '').replace(/m/g, 'n').replace(/w/g, 'v').replace(/d/g, 't').replace(/g/g, 'k').replace(/b/g, 'p').replace(/(.)\1+/g, '$1');
+const stem = k => k.length > 3 ? k.replace(/[aeiou]+$/, '') : k;   // sandhi changes word endings: sarve / sarva, saubhadraḥ / saubhadro
+const isDev = s => /[ऀ-ॿ]/.test(s);
+function notesOf(verse) {
+  return (verse[6] || '').split(/;\s*(?=[^;—]+—)/).map(x => { const k = x.indexOf('—'); return k < 0 ? null : [x.slice(0, k).trim(), x.slice(k + 1).trim().replace(/[;,.\s]+$/, '')]; }).filter(Boolean);
+}
+// The same word can have two notes in one verse (mā—never; mā—do not): show it once with both meanings.
+function mergeNotes(list) {
+  const out = [];
+  for (const n of list) { const o = out.find(x => x.t === n.t); if (!o) out.push({...n}); else if (!o.m.split('; ').includes(n.m)) o.m += '; ' + n.m; }
+  return out;
+}
+// In some verses the source puts a line's transliteration and notes under the verse before or after it (1.4 to 1.6, for one),
+// so a word with no good match here is looked up in its neighbours too.
+function nearVerses(verse) {
+  const i = data.verses.indexOf(verse);
+  return [0, -1, 1, -2, 2].map(d => data.verses[i + d]).filter(v => v && v[0] === verse[0]);
+}
+function wordMeanings(word, verse) {
+  const sk = skel(isDev(word) ? roman(word) : word); let best = [], score = 0;
+  for (const v of nearVerses(verse)) {
+    const found = findNotes(word, v), sc = Math.min(1, found.reduce((n, x) => n + skel(x.t).length, 0) / (sk.length || 1));
+    if (sc > score + 0.01) { best = found; score = sc; }
+    if (score >= 0.8) break;
+  }
+  // a lone short word found inside a long one (tān in dvijottama) is a false match: better no note than a wrong one
+  if (score < 0.4 && best.every(x => skel(x.t).length <= 3)) return [];
+  return mergeNotes(best);
+}
+// The data's own spelling of a word (yudhāmanyuśhcha), found in the transliteration lines; else a converted spelling.
+function spelling(word, verse) {
+  if (!isDev(word)) return word;
+  const sk = skel(roman(word));
+  for (const v of nearVerses(verse)) for (const w of v[3].split(/\s+/)) if (skel(w) === sk) return w.replace(/[^\p{L}\p{M}-]/gu, '');
+  return roman(word);
+}
+function findNotes(word, verse) {
+  const sk = skel(isDev(word) ? roman(word) : word); if (sk.length < 1) return [];
+  const notes = notesOf(verse).map(([t, m]) => ({t, m, k: skel(t)})).filter(n => n.k);
+  const exact = notes.filter(n => n.k === sk); if (exact.length) return exact;
+  const near = notes.filter(n => stem(n.k) === stem(sk) && stem(sk).length >= 3); if (near.length) return near;
+  // a compound: read it left to right, taking the longest note that starts here (or one letter back, where sandhi merged two vowels)
+  const kept = []; let pos = 0;
+  while (pos < sk.length - 1) {
+    let best = null, bestEnd = pos;
+    for (const n of notes) for (const key of new Set([n.k, stem(n.k)])) {
+      if (key.length < 2) continue;
+      for (const at of pos > 0 && key.length >= 4 ? [pos, pos - 1] : [pos]) if (sk.startsWith(key, at) && at + key.length > bestEnd) { best = n; bestEnd = at + key.length; }
+    }
+    if (best) { if (!kept.includes(best)) kept.push(best); pos = bestEnd; } else pos++;
+  }
+  if (kept.length) return kept.filter((p, i, a) => a.findIndex(q => q.t === p.t) === i);
+  // the word is a piece of a longer note (sandhi split differently)
+  return notes.filter(n => sk.length >= 3 && n.k.includes(sk)).slice(0, 2);
+}
+let wordOn = null;
+function closeWord() { $('#wordpop').hidden = true; if (wordOn) wordOn.classList.remove('on'); wordOn = null; }
+function openWord(el) {
+  if (wordOn === el) return closeWord();
+  closeWord();
+  const art = el.closest('.verse'), [c, v] = art.id.slice(1).split('-').map(Number);
+  const verse = data.verses.find(x => x[0] === c && x[1] === v); if (!verse) return;
+  const word = el.textContent.replace(/[।॥|,;:.!?“”"‘’'()\d०-९]/g, '').trim(); if (!word) return;
+  const found = wordMeanings(word, verse);
+  // its other script: the Devanagari word for a transliterated tap, the transliteration for a Devanagari one
+  let dev = isDev(word) ? word : '', rom = spelling(word, verse);
+  if (!dev) { const sk = skel(word); dev = [...art.querySelectorAll('.sa .w')].map(x => x.textContent.replace(/[।॥\d०-९]/g, '').trim())
+      .find(x => x && (skel(roman(x)) === sk || (sk.length > 3 && skel(roman(x)).includes(sk)))) || ''; }
+  $('#wp-word').textContent = rom;
+  $('#wp-forms').innerHTML = dev ? `<span lang="sa">${esc(dev)}</span>` : '';
+  $('#wp-kind').textContent = found.length > 1 ? 'Sanskrit · a compound of ' + found.length + ' words' : 'Sanskrit';
+  $('#wp-means').innerHTML = found.length
+    ? found.map(n => `<li>${found.length > 1 || skel(n.t) !== skel(rom) ? `<b>${esc(n.t)}</b>` : ''}${esc(n.m)}</li>`).join('')
+    : `<li>No separate note for this word. Open every word of the verse below.</li>`;
+  const say = $('#wp-say'); say.hidden = !('speechSynthesis' in window && dev);
+  say.onclick = () => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(dev); u.lang = 'hi-IN'; u.rate = 0.8;
+    const vo = speechSynthesis.getVoices().find(x => /^(sa|hi)/i.test(x.lang)); if (vo) u.voice = vo; speechSynthesis.speak(u); };
+  $('#wp-all').onclick = () => { closeWord(); art.querySelector('[data-act="words"]').click(); };
+  wordOn = el; el.classList.add('on');
+  const pop = $('#wordpop'); pop.hidden = false;
+  const r = el.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight, gap = 10;
+  const left = Math.max(12, Math.min(innerWidth - pw - 12, r.left + r.width / 2 - pw / 2));
+  const top = r.bottom + gap + ph < innerHeight - 8 ? r.bottom + gap : Math.max(8, r.top - gap - ph);
+  pop.style.left = left + 'px'; pop.style.top = top + 'px';
+  $('#wp-x').focus({preventScroll: true});
+}
+$('#wp-x').onclick = closeWord;
+document.addEventListener('pointerdown', e => { if (wordOn && !e.target.closest('#wordpop, .w')) closeWord(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && wordOn) closeWord(); });
+$('#feed').addEventListener('scroll', () => { if (wordOn) closeWord(); }, {passive: true});
+addEventListener('resize', () => { if (wordOn) closeWord(); });
+</script>
+</body>
+</html>

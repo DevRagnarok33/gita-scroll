@@ -1,0 +1,23 @@
+:root {
+  color-scheme: light;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
+  --text-display-s: 1.44rem; --text-display: 1.728rem; --text-section: 1.2rem; --text-title: 1rem; --text-lead: 1rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --color-error: #be2323; --color-success: #21763c;
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+  --color-paper: #f1ece6; --color-paper-2: #e9e3db; --color-paper-3: #ded6cd;
+  --color-ink: #1c110a; --color-ink-2: #382e28; --color-muted: #615953;
+  --color-rule: #c6c0b9;
+  --color-accent: #264d71; --color-accent-ink: #f5f1ec; --color-focus: #326797;
+  --color-card: #f9f7f2; --color-card-edge: #d6d0c9; --color-pencil: #6d6863;
+  --card-lit: #fcf9f5; --card-shade: #f6f3ed; --lit: rgba(255, 254, 251, 0.9);
+  --stain-1: #c98b90; --stain-2: #869a77; --stain-3: #a4744f; --stain-4: #78a1a6;
+  --font-display: "Sentient", Georgia, serif; --font-body: "Hanken Grotesk", system-ui, sans-serif;
+  --font-outlier: var(--font-body);
+  --radius-card: 0; --radius-pill: 3px; --rule-hair: 1px; --rule-head: 1px;
+  --shadow-card: 0 0 0 1px rgba(58, 42, 31, 0.05), 0.5px 1px 1px rgba(58, 42, 31, 0.08), 3px 8px 14px -6px rgba(58, 42, 31, 0.14), 14px 36px 64px -28px rgba(58, 42, 31, 0.3);
+  --tracking-display: -0.018em; --tracking-statement: -0.022em; --display-weight: 300; --statement-weight: 300; --serif-small: 400;
+}

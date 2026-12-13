@@ -1,0 +1,10 @@
+// Cloudflare Pages: only app/ is published (supabase/ and tools/ never go online).
+// functions/ holds the one server route, /api/note, which saves supporters' notes in the D1 database below.
+{
+  "name": "gita-scroll",
+  "pages_build_output_dir": "./app",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    { "binding": "NOTES", "database_name": "gita-notes", "database_id": "db8caf05-b5a6-4111-a089-f0c8680fd308" }
+  ]
+}

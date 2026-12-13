@@ -1,0 +1,37 @@
+supabase/.env
+supabase/.temp/
+supabase/.db-password
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+brag-output/work/node_modules/
+
+# Dependencies and caches
+node_modules/
+__pycache__/
+*.pyc
+
+# Supporters' names and notes (personal data)
+notes.csv
+
+# Third-party PDF, used only as reference (copyrighted)
+final_geeta.pdf
+
+# Unused paid-tier leftovers (see NOTES.md)
+supabase/
+
+# Rendered videos and marketing output (rebuildable)
+brag-output/
+promo/*.mp4
+promo/qc/
+promo/slides/
+
+# Local tool state
+.hallmark/
+
+# Local editor/assistant config
+.claude/
